@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>키즈부산</title>
+<meta name="claude:search" content="부산에서 아이와 갈 곳을 지도와 목록으로 찾는 나들이 앱. 기준지, 방문일, 아이 나이를 고르면 키즈카페, 놀이방 식당, 강좌, 맡기는 체험, 키즈펜션, 36개월 미만 무료 시설을 도로 이동 시간 순으로 보여 주고 하루 코스 시간표를 짜 준다. 어두운 남색 지도와 색깔 핀이 있는 키즈 지도, 육아 나들이 플래너.">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10151d);--bar:light-dark(#f3f6fc,#1b212c);--soft:light-dark(#e6ebf5,#2a313e);--line:light-dark(#d3dae8,#333c4b);--ink:light-dark(#131a26,#f2f5fa);--dim:light-dark(#535f74,#a5b0c2);--blue:#2b63e3;--link:light-dark(#1f52c8,#93b4ff);--tint:light-dark(#dfe8ff,#1f2f5c);--warn:light-dark(#9a4a00,#ffbe7a);--ok:light-dark(#0c7440,#66d79a);
+--land:light-dark(#f1efe6,#1d2430);--sea:light-dark(#b5d6ec,#0d2338);--wood:light-dark(#d5e5c8,#1b3027);--r1:light-dark(#e3a24c,#a3793c);--r2:light-dark(#cdb98f,#6b5b3c);--r3:light-dark(#d6d2c6,#363e4b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button{border:0;background:var(--soft);border-radius:22px;min-height:44px;padding:8px 16px;font-weight:600}
+button[aria-pressed=true],button[aria-selected=true],.go{background:var(--blue);color:#fff}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--bar);padding:12px 20px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+h1{font-size:24px;line-height:1.2;margin:0 auto 0 0;display:flex;gap:10px;align-items:center}
+h1 svg{width:40px;height:32px}
+.top label{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:15px}
+.top select,.top input,#q,#course select,#course input{height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+nav{display:flex;overflow-x:auto;gap:4px;margin-top:6px;scrollbar-width:none}
+nav button{flex:none;background:none;border-radius:0;padding:10px 12px;color:var(--dim);border-bottom:3px solid transparent}
+nav button[aria-selected=true]{background:none;color:var(--link);border-color:var(--blue)}
+main{flex:1;display:grid;grid-template-columns:390px minmax(0,1fr);min-height:0}
+#side{overflow-y:auto;border-right:1px solid var(--line);padding:14px 16px 24px}
+#mapbox{position:relative;isolation:isolate}
+#map{position:absolute;inset:0;background:var(--land)}
+main.list{grid-template-columns:minmax(0,1fr)}main.list #mapbox{display:none}main.list #places{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));column-gap:28px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:8px 14px}
+#q{width:100%;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0}
+.row p,.note{margin:0;color:var(--dim);font-size:14px}
+.seg{flex:none;display:flex;background:var(--soft);border-radius:22px}.seg button{background:none}
+.seg button[aria-pressed=true]{background:var(--blue)}
+.check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}.check input{width:20px;height:20px;accent-color:var(--blue)}
+h2{font-size:18px;margin:14px 0 4px}
+ul,ol{list-style:none;margin:0;padding:0}
+#places li{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+#places li>button{flex:1;background:none;border-radius:8px;text-align:left;padding:0;font-weight:400}
+#places b{display:block;line-height:1.35}
+#places small,.tag{font-size:14px;color:var(--dim)}
+.warn{color:var(--warn)!important}.ok{color:var(--ok)!important}
+.dot{flex:none;width:26px;height:26px;border-radius:8px;color:#fff;font:700 14px/26px sans-serif;text-align:center;background:var(--c)}
+.link{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--tint);color:var(--link);text-decoration:none;font-weight:600;font-size:15px}
+#times{margin:10px 0;border-block:1px solid var(--line);padding:8px 0}
+#times div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:4px 0;font-size:15px}
+#times p{margin:0}
+#card{position:absolute;z-index:1000;left:16px;bottom:16px;width:min(430px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-y:auto;background:var(--bg);border-radius:18px;padding:16px 18px;box-shadow:0 8px 30px #0006}
+main.list #card{display:none}
+#card h2{margin:0 48px 2px 0;font-size:20px;line-height:1.3}
+#card .x{position:absolute;right:10px;top:10px;width:44px;padding:0}
+dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10px 0;font-size:15px}dt{color:var(--dim)}dd{margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#course .f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#course .f label{font-size:14px;color:var(--dim)}#course .f :is(input,select){width:100%;display:block}
+#stops li{padding:12px 0;border-bottom:1px solid var(--line)}
+#stops .go2{color:var(--dim);font-size:14px;margin:0 0 4px}
+#stops .h{display:flex;gap:10px;align-items:baseline}#stops time{font-weight:700;font-variant-numeric:tabular-nums}
+#stops .acts{margin-top:8px;align-items:center}#stops .acts button{padding:8px 12px;min-width:44px}
+#copy-text{width:100%;height:160px;margin-top:10px;background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px}
+.leaflet-container{font:inherit}
+.leaflet-bar{border:0!important;border-radius:14px!important;overflow:hidden;box-shadow:0 2px 10px #0004}
+.leaflet-bar a,.leaflet-bar a:hover{width:46px!important;height:46px!important;line-height:46px!important;background:var(--bg);color:var(--ink);border-color:var(--line);font-size:20px}
+.leaflet-bar a.fit{font-size:14px;font-weight:700}
+.leaflet-control-attribution{background:var(--bg)!important;color:var(--dim)!important;font-size:13px}
+.leaflet-control-attribution a{color:var(--link)}
+.pin svg{display:block;filter:drop-shadow(0 2px 2px #0006)}
+.pin text{font:700 13px sans-serif;fill:#fff;text-anchor:middle}
+.clu{display:grid;place-items:center;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;border:3px solid #fff;box-shadow:0 2px 6px #0006}
+.base{border-radius:50%;background:#fff;border:6px solid var(--blue);box-shadow:0 0 0 8px #2b63e355}
+.lab{white-space:nowrap;font-size:14px;font-weight:600;line-height:20px;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 4px var(--land),0 0 5px var(--land);pointer-events:none!important}
+.lab.gu{color:var(--dim);font-weight:500;font-size:13px}
+@media(max-width:820px){
+ header{padding:10px 16px 0}h1{font-size:21px}h1 svg{width:34px;height:27px}
+ .top{gap:8px}.top label{flex:1 1 100px;font-size:13px;flex-direction:column;align-items:stretch;gap:2px}.top select,.top input{width:100%;padding:0 8px}.top label{order:1}
+ main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ #side{border:0;padding:10px 16px}
+ main:not(.list):not(.plan) :is(#below,#q,#side .check){display:none}
+ main.list{grid-template-rows:minmax(0,1fr)}main.plan{grid-template-rows:minmax(0,1fr)}main.plan #mapbox{display:none}
+ .row{margin:8px 0 0}#card{left:8px;right:8px;bottom:8px;width:auto;max-height:80%}
+}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1><svg viewBox="0 0 50 40" aria-hidden="true"><path d="M33 4a13 13 0 0 1 13 13c0 9-13 21-13 21S20 26 20 17A13 13 0 0 1 33 4" fill="#f2619b"/><path d="M17 2a14 14 0 0 1 14 14c0 10-14 23-14 23S3 26 3 16A14 14 0 0 1 17 2" fill="#2b63e3"/><circle cx="12" cy="13" r="2" fill="#fff"/><circle cx="22" cy="13" r="2" fill="#fff"/><path d="M11 18q6 7 12 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>키즈부산</h1>
+    <label>기준지<select id="base"></select></label>
+    <label>방문일<input id="date" type="date"></label>
+    <label>아이 나이<select id="age"><option value="">전체</option><option value="6">0~11개월</option><option value="18">12~23개월</option><option value="30">24~35개월</option><option value="42">만 3세</option><option value="54">만 4세</option><option value="66">만 5세</option><option value="78">만 6세</option><option value="102">초등학생</option></select></label>
+    <button class="go" id="open-course">코스 짜기</button>
+  </div>
+  <nav role="tablist" aria-label="장소 종류" id="tabs"></nav>
+</header>
+<main>
+  <div id="side">
+    <section id="find">
+      <input id="q" type="search" placeholder="장소 이름이나 구 이름" aria-label="장소 검색">
+      <div class="chips" id="filters" role="group" aria-label="보기 기준"></div>
+      <label class="check"><input type="checkbox" id="only-open">방문일에 여는 곳만</label>
+      <div class="row"><p id="sum" aria-live="polite"></p><div class="seg"><button id="v-map" aria-pressed="true">지도</button><button id="v-list" aria-pressed="false">목록</button></div></div>
+      <div id="below">
+        <div id="times" hidden></div>
+        <h2 id="count"></h2>
+        <button id="outside" hidden></button>
+        <ul id="places"></ul>
+        <p class="note" style="margin-top:16px">2026년 12월 27일에 공개된 안내를 검색해 정리했습니다. 이동 시간은 도로 종류별 평균 속도로 계산한 값이며 실시간 교통은 반영하지 않습니다. 출발 전에 운영 여부를 확인하세요.</p>
+      </div>
+    </section>
+    <section id="course" hidden>
+      <div class="row"><h2 style="margin:0">하루 코스</h2><button id="close-course">닫기</button></div>
+      <p class="note" id="c-head"></p>
+      <div class="f"><label>출발 시각<input id="start" type="time" value="09:30"></label><label>장소 추가<select id="add"></select></label></div>
+      <div class="acts"><button class="go" id="auto">자동으로 채우기</button><button id="sort">순서 최적화</button><button id="clear">비우기</button></div>
+      <p class="note" id="c-msg" role="status" style="margin-top:10px"></p>
+      <ol id="stops"></ol>
+      <p id="c-sum"></p>
+      <button id="copy" hidden>코스 글로 복사</button>
+      <textarea id="copy-text" readonly hidden aria-label="코스 내용"></textarea>
+    </section>
+  </div>
+  <div id="mapbox"><div id="map"></div><aside id="card" hidden aria-label="장소 정보"></aside></div>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script src="data/map.js"></script>
+<script src="logic.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), M = window.MAP, ALL = window.PLACES;
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const byId = Object.fromEntries(ALL.map(p => [p.id, p]));
+const TABS = [['play', '키즈카페/룸'], ['eat', '놀이방 식당'], ['class', '강좌 시간표'], ['care', '맡기는 체험'], ['stay', '키즈펜션'], ['free', '36개월 미만 무료']];
+const KIND = { public: ['공공 놀이실', '#16803f', '공'], private: ['민간 키즈카페', '#c2410c', '민'], museum: ['박물관·과학관', '#6d3fd1', '박'], eat: ['놀이방 식당', '#b4233c', '식'], class: ['강좌', '#0b7285', '강'], care: ['시간제 돌봄', '#a21a7a', '돌'], stay: ['숙소', '#8a5a00', '숙'], paid: ['관광시설', '#1c5fb8', '관'], park: ['수목원', '#4b7315', '숲'] };
+const STAY = { public: 90, private: 120, museum: 90, eat: 60, class: 60, care: 120, stay: 60, paid: 120, park: 60 };
+const FILTERS = [
+  ['cheap', '가성비', '보호자 1명과 아이 1명이 1만 원 이하', p => costFor(p, S.month) != null && costFor(p, S.month) <= 10000],
+  ['sure', '확인된 곳', '공식 안내나 소개 글에서 이용 정보를 확인', p => p.v !== 'C'],
+  ['near', '가까운 곳', '차로 20분 이내', p => p.ll && mins(S.base, p.id) <= 20],
+  ['all', '전체', '모든 장소', () => true]];
+const LEVEL = { A: '공공기관 안내나 보도로 확인', B: '소개 글로 확인, 방문 전 재확인 권장', C: '이용 정보 미확인, 전화 확인 필요' };
+const GU = [['강서구', 35.150, 128.905], ['북구', 35.222, 129.022], ['사상구', 35.150, 128.982], ['사하구', 35.088, 128.980], ['서구', 35.112, 129.013], ['영도구', 35.079, 129.063], ['남구', 35.123, 129.095], ['부산진구', 35.166, 129.042], ['연제구', 35.182, 129.083], ['동래구', 35.206, 129.077], ['금정구', 35.262, 129.075], ['해운대구', 35.195, 129.155], ['수영구', 35.160, 129.112], ['기장군', 35.280, 129.195], ['김해시', 35.240, 128.870], ['양산시', 35.345, 129.035], ['진해구', 35.133, 128.735], ['창원시', 35.250, 128.640], ['거제시', 34.900, 128.640]];
+
+const key = Object.fromEntries([...M.bases.map(b => b[0]), ...M.ids].map((k, i) => [k, i]));
+const mins = (a, b) => M.min[key[a]][key[b]];
+const pad = n => String(n).padStart(2, '0'), now = new Date();
+const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+const S = { tab: 'play', filter: 'cheap', base: M.bases[0][0], month: null, date: today, q: '', open: false, list: false, plan: false, sel: null, start: '09:30', stops: [] };
+// 저장소가 막힌 브라우저에서도 화면은 그대로 동작한다
+try {
+  const o = JSON.parse(localStorage.getItem('kidsbusan') || '{}');
+  if (M.bases.some(b => b[0] === o.base)) S.base = o.base;
+  if ([...$('age').options].some(e => e.value && +e.value === o.month)) S.month = o.month;
+  if (/^\d\d:\d\d$/.test(o.start)) S.start = o.start;
+  if (Array.isArray(o.stops)) S.stops = o.stops.filter(x => byId[x.id]?.ll && x.stay > 0).slice(0, 7);
+} catch {}
+const save = () => { try { localStorage.setItem('kidsbusan', JSON.stringify({ base: S.base, month: S.month, start: S.start, stops: S.stops })); } catch {} };
+const won = p => { const c = costFor(p, S.month); return c === 0 ? '무료' : c == null ? '요금 확인 필요' : (p.unit ? p.unit + ' ' : '보호자+아이 약 ') + c.toLocaleString() + '원'; };
+const ageTxt = p => { if (!p.age) return '나이 확인 필요'; const f = m => m < 36 ? m + '개월' : '만 ' + Math.floor(m / 12) + '세', [a, b] = p.age; return (a ? f(a) : '0세') + '~' + f(b) + (p.soft ? ' 인기' : ''); };
+const naver = p => 'https://map.naver.com/p/search/' + encodeURIComponent(p.n.replace(/ 365열린시간제| 시간제보육| 섬마을 놀이터| 새싹누리관/, ''));
+const dot = p => `<span class="dot" style="--c:${KIND[p.k][1]}" aria-hidden="true">${KIND[p.k][2]}</span>`;
+
+/* 지도 */
+const css = n => { const e = document.createElement('i'); e.style.color = `var(--${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
+const [w, s, e, n] = M.b, ext = L.latLngBounds([s, w], [n, e]);
+const map = L.map('map', { preferCanvas: true, zoomControl: false, maxBounds: ext, maxBoundsViscosity: 1, maxZoom: 16, zoomSnap: .5, attributionControl: false });
+L.control.attribution({ prefix: false }).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 기여자</a>, <a href="https://overturemaps.org">Overture Maps</a>').addTo(map);
+L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
+const zoomer = L.control.zoom({ position: 'topright', zoomInTitle: '확대', zoomOutTitle: '축소' }).addTo(map);
+const fitBtn = L.DomUtil.create('a', 'fit', zoomer.getContainer());
+Object.assign(fitBtn, { href: '#', textContent: '맞춤', role: 'button', title: '장소가 모두 보이게 맞춤' });
+L.DomEvent.on(fitBtn, 'click', ev => { L.DomEvent.stop(ev); fit(); });
+const dec = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([M.o[1] + a[i + 1] / 1e4, M.o[0] + a[i] / 1e4]); return o; };
+const ground = {
+  wood: L.polygon(M.wood.map(p => p.map(dec)), { stroke: false, fillOpacity: 1 }),
+  sea: L.polygon(M.sea.map(p => p.map(dec)), { stroke: false, fillOpacity: 1 }),
+  r3: L.polyline(M.r3.map(dec)), r2: L.polyline(M.r2.map(dec)), r1: L.polyline(M.r1.map(dec)) };
+for (const g of Object.values(ground)) { g.options.interactive = false; g.options.smoothFactor = 1.2; }
+const route = L.polyline([], { color: '#f2619b', weight: 4, dashArray: '2 8', interactive: false });
+const marks = L.layerGroup().addTo(map);
+function paint() { for (const k in ground) ground[k].setStyle({ color: css(k), fillColor: css(k) }); }
+function weights() {
+  const z = map.getZoom();
+  ground.r1.setStyle({ weight: z < 11 ? 1.4 : z < 13 ? 2.4 : 5 }); ground.r2.setStyle({ weight: z < 11 ? .8 : z < 13 ? 1.6 : 3.5 });
+  if (z >= 11.5) { ground.r3.setStyle({ weight: z < 13 ? .8 : 2.2 }); if (!map.hasLayer(ground.r3)) { ground.r3.addTo(map); ground.r2.bringToFront(); ground.r1.bringToFront(); route.bringToFront(); } } else ground.r3.remove();
+}
+
+let shown = [];
+const icon = (html, size, anchor, cls) => L.divIcon({ html, iconSize: size, iconAnchor: anchor, className: cls });
+const pinSvg = (p, on) => `<svg width="${on ? 42 : 34}" height="${on ? 52 : 42}" viewBox="0 0 34 42"><path d="M17 1.5A15.500 15.500 0 0 1 32.500 17C32.500 28 17 40.500 17 40.500S1.500 28 1.500 17A15.500 15.500 0 0 1 17 1.500Z" fill="${KIND[p.k][1]}" stroke="#fff" stroke-width="${on ? 3 : 2}"/><text x="17" y="22">${KIND[p.k][2]}</text></svg>`;
+function drawMarks() {
+  marks.clearLayers();
+  const z = map.getZoom(), px = ll => map.latLngToContainerPoint(ll), view = map.getSize(), taken = [], labels = [];
+  const hit = b => taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+  const base = M.bases[key[S.base]], bp = px([base[1], base[2]]);
+  L.marker([base[1], base[2]], { icon: icon('', [24, 24], [12, 12], 'base'), interactive: false, keyboard: false, zIndexOffset: -500 }).addTo(marks);
+  taken.push([bp.x - 14, bp.y - 14, bp.x + 14, bp.y + 14]);
+  const pins = S.plan ? S.stops.map(x => byId[x.id]) : shown.filter(p => p.ll);
+  const groups = [];
+  for (const p of pins) {
+    const c = px(p.ll), g = z < 15 && !S.plan && p.id !== S.sel && groups.find(g => !g.solo && Math.hypot(g.x - c.x, g.y - c.y) < 36);
+    if (g) g.ps.push(p); else groups.push({ x: c.x, y: c.y, ps: [p], solo: p.id === S.sel });
+  }
+  for (const g of groups) {
+    if (g.ps.length > 1) {
+      const b = L.latLngBounds(g.ps.map(p => p.ll)), c = b.getCenter(), q = px(c), r = 20;
+      L.marker(c, { icon: icon(String(g.ps.length), [40, 40], [20, 20], 'clu'), title: g.ps.map(p => p.n).join(', '), alt: g.ps.length + '곳 묶음, 눌러서 확대' }).on('click', () => map.fitBounds(b.pad(.4), { maxZoom: 15 })).addTo(marks);
+      taken.push([q.x - r, q.y - r, q.x + r, q.y + r]);
+    } else {
+      const p = g.ps[0], on = p.id === S.sel, W = on ? 42 : 34, H = on ? 52 : 42;
+      L.marker(p.ll, { icon: icon(pinSvg(p, on), [W, H], [W / 2, H], 'pin'), title: p.n, alt: p.n, zIndexOffset: on ? 900 : 0 }).on('click', () => select(p.id)).addTo(marks);
+      taken.push([g.x - W / 2, g.y - H, g.x + W / 2, g.y]);
+      labels.push([p.n.replace(/ 365열린시간제/, ''), g.x, g.y - H / 2, W / 2 + 4, p.ll, '', on]);
+    }
+  }
+  labels.sort((a, b) => b[6] - a[6]);
+  labels.unshift([S.base, bp.x, bp.y, 18, [base[1], base[2]], '', true]);
+  for (const [t, la, ln] of GU) { const c = px([la, ln]); labels.push([t, c.x, c.y, null, [la, ln], ' gu']); }
+  // 글자는 핀, 묶음, 다른 글자와 겹치지 않을 때만 놓는다
+  for (const [t, x, y, off, ll, cls] of labels) {
+    if (x < 0 || y < 0 || x > view.x || y > view.y) continue;
+    const width = [...t].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 14 : 8), 4);
+    for (const dx of off == null ? [-width / 2] : [off, -off - width]) {
+      const b = [x + dx, y - 10, x + dx + width, y + 10];
+      if (hit(b) || b[0] < 2 || b[2] > view.x - 2 || b[2] > view.x - 64 && b[1] < 170) continue;
+      taken.push(b);
+      L.marker(ll, { icon: icon(esc(t), [width, 20], [-dx, 10 - (y - px(ll).y)], 'lab' + cls), interactive: false, keyboard: false, zIndexOffset: -900 }).addTo(marks);
+      break;
+    }
+  }
+  const pts = S.plan && S.stops.length ? [base.slice(1), ...S.stops.map(x => byId[x.id].ll), base.slice(1)] : [];
+  route.setLatLngs(pts); pts.length ? route.addTo(map) : route.remove();
+}
+function fit() {
+  if (!map.getSize().x || S.plan && !S.stops.length) return;
+  const ps = S.plan ? S.stops.map(x => byId[x.id]) : shown.filter(p => p.ll);
+  map.fitBounds(L.latLngBounds([M.bases[key[S.base]].slice(1), ...ps.map(p => p.ll)]), { paddingTopLeft: [40, 60], paddingBottomRight: [70, 40], maxZoom: 14, animate: false });
+}
+
+/* 찾기 */
+function compute() {
+  const f = FILTERS.find(x => x[0] === S.filter)[3], q = S.q.trim().toLowerCase();
+  shown = ALL.filter(p => p.t.includes(S.tab) && f(p) && fits(p, S.month) !== false && (!q || (p.n + p.ad + p.g + KIND[p.k][0]).toLowerCase().includes(q)) && (!S.open || openOn(p, S.date).s === 'open'))
+    .sort((a, b) => (a.ll ? mins(S.base, a.id) : 999) - (b.ll ? mins(S.base, b.id) : 999));
+}
+function item(p) {
+  const o = openOn(p, S.date);
+  return `<li>${dot(p)}<button data-id="${p.id}"><b>${esc(p.n)}</b><small>${p.ll ? '차로 약 ' + mins(S.base, p.id) + '분' : '위치 확인 필요'} · ${p.g} · ${won(p)}<br><span class="${o.s === 'closed' ? 'warn' : o.s === 'open' ? 'ok' : ''}">${o.txt}</span> · ${ageTxt(p)}</small></button><a class="link" href="${naver(p)}" target="_blank" rel="noopener" aria-label="${esc(p.n)} 네이버 지도에서 보기">네이버</a></li>`;
+}
+function drawList() {
+  const inView = S.list || !map.getSize().x ? shown : shown.filter(p => !p.ll || map.getBounds().contains(p.ll)), out = shown.length - inView.length;
+  const f = FILTERS.find(x => x[0] === S.filter);
+  $('sum').textContent = `${f[2]}, ${S.base}에서 가까운 순`;
+  $('count').textContent = S.list ? `${shown.length}곳` : `지도에 보이는 ${inView.length}곳`;
+  $('outside').hidden = !out; $('outside').textContent = `지도 밖 ${out}곳도 보기`;
+  $('places').innerHTML = inView.map(item).join('') || (out ? '' : `<li><p style="margin:0">조건에 맞는 곳이 없습니다. ${S.filter !== 'all' ? '<button id="relax">전체 보기</button>' : '나이나 방문일 조건을 바꿔 보세요.'}</p></li>`);
+  $('times').hidden = S.tab !== 'class';
+  if (S.tab === 'class') $('times').innerHTML = '<p class="note">지난 학기 기준 시간표입니다. 새 학기 일정은 각 기관에서 확인하세요.</p>' + [...'월화수목금토일'].map(d => {
+    const r = shown.flatMap(p => (p.cls || []).filter(c => c.d.includes(d)).map(c => [c.s || '99', `<p>${c.s ? c.s + '~' + c.e : '시간 확인'} ${esc(p.n.split(' ')[0])} <span class="tag">${esc(c.n)}</span></p>`])).sort((a, b) => a[0] < b[0] ? -1 : 1);
+    return r.length ? `<div><b>${d}</b><span>${r.map(x => x[1]).join('')}</span></div>` : '';
+  }).join('');
+}
+function card() {
+  const p = byId[S.sel]; $('card').hidden = !p;
+  if (!p) return;
+  const o = openOn(p, S.date), inC = S.stops.some(x => x.id === p.id), day = DAYS[new Date(S.date + 'T00:00').getDay()];
+  const rows = [['방문일', `<span class="${o.s === 'closed' ? 'warn' : ''}">${+S.date.slice(5, 7)}월 ${+S.date.slice(8)}일(${day}) ${o.txt}</span>`],
+    ['운영', p.hrs ? p.hrs.map(h => h[0].split('').join('·') + (h[1] ? ' ' + h[1] + '~' + h[2] : '')).join('<br>') + (p.last ? '<br>입장 마감 ' + p.last : '') : '확인 필요'],
+    ['나이', ageTxt(p)], ['요금', p.fee ? esc(p.fee) : '확인 필요'], ['예약', p.rsv ? esc(p.rsv) : '확인 필요'], ['주소', esc(p.ad) + (p.approx ? '<br><span class="tag">지도 핀은 대략적인 위치입니다</span>' : '')],
+    p.tel && ['전화', `<a href="tel:${p.tel}" style="color:var(--link)">${p.tel}</a>`], ['정보', LEVEL[p.v] + (p.src ? ` <a href="${esc(p.src)}" target="_blank" rel="noopener" style="color:var(--link)">출처 보기</a>` : '')]];
+  $('card').innerHTML = `<button class="x" id="x" aria-label="닫기">✕</button><h2>${esc(p.n)}</h2><span class="tag">${KIND[p.k][0]}${p.ll ? ` · ${S.base}에서 차로 약 ${mins(S.base, p.id)}분` : ''}</span><dl>${rows.filter(Boolean).map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${p.memo ? `<p style="margin:0 0 12px;font-size:15px">${esc(p.memo)}</p>` : ''}<div class="acts">${p.ll ? `<button class="go" id="put">${inC ? '코스에서 빼기' : '코스에 담기'}</button>` : ''}<a class="link" href="${naver(p)}" target="_blank" rel="noopener">네이버 지도</a></div>`;
+}
+function select(id) {
+  S.sel = id; const p = byId[id];
+  if (S.list) setView(false);
+  if (p.ll && !map.getBounds().pad(-.15).contains(p.ll)) map.panTo(p.ll);
+  card(); drawMarks();
+}
+
+/* 코스 */
+const real = () => S.stops.map(x => ({ p: byId[x.id], stay: x.stay }));
+const opt = () => ({ base: S.base, start: toMin(S.start), iso: S.date, month: S.month, travel: mins });
+const say = t => { $('c-msg').textContent = t; };
+function toggle(id) {
+  if (S.stops.some(x => x.id === id)) { S.stops = S.stops.filter(x => x.id !== id); return true; }
+  if (S.stops.length >= 7) { say('한 코스에는 7곳까지 담을 수 있습니다.'); return false; }
+  S.stops.push({ id, stay: STAY[byId[id].k] }); return true;
+}
+function auto() {
+  // 오전 놀이, 점심, 오후 관람 순으로 방문일에 열고 나이가 맞는 가까운 곳을 고른다
+  const pick = (test, from) => ALL.filter(p => p.ll && p.v !== 'C' && fits(p, S.month) !== false && test(p)).sort((a, b) => mins(from, a.id) - mins(from, b.id))[0];
+  const opens = p => openOn(p, S.date).s === 'open';
+  const a = pick(p => p.t.includes('play') && p.k !== 'museum' && opens(p), S.base) || pick(p => p.t.includes('play') && opens(p), S.base);
+  const b = a && pick(p => p.k === 'eat' && mins(a.id, p.id) <= 20, a.id);
+  const c = a && pick(p => p !== a && ['museum', 'park', 'paid'].includes(p.k) && opens(p), (b || a).id);
+  const got = [a, b, c].filter(Boolean);
+  if (!got.length) return say('방문일에 여는 것으로 확인된 곳이 없습니다. 날짜나 나이를 바꾸거나 직접 추가해 주세요.');
+  S.stops = got.map(p => ({ id: p.id, stay: STAY[p.k] })); order();
+  say(b ? '방문일과 나이에 맞춰 채웠습니다. 식당은 영업시간을 확인하세요.' : '가까운 놀이방 식당 정보가 없어 점심은 비워 두었습니다.');
+}
+function order() { S.stops = bestOrder(real(), opt()).map(x => ({ id: x.p.id, stay: x.stay })); }
+let text = '';
+function drawCourse() {
+  $('open-course').textContent = '코스 짜기' + (S.stops.length ? ' ' + S.stops.length : '');
+  if (!S.plan) return;
+  const d = `${+S.date.slice(5, 7)}월 ${+S.date.slice(8)}일(${DAYS[new Date(S.date + 'T00:00').getDay()]})`;
+  $('c-head').textContent = `${d} ${S.base} 출발. 기준지, 방문일, 나이는 위에서 바꿀 수 있습니다.`;
+  $('add').innerHTML = '<option value="">선택</option>' + TABS.map(([t, l]) => `<optgroup label="${l}">${ALL.filter(p => p.t[0] === t && p.ll && !S.stops.some(x => x.id === p.id)).map(p => `<option value="${p.id}">${esc(p.n)}</option>`).join('')}</optgroup>`).join('');
+  const r = schedule(real(), opt());
+  $('stops').innerHTML = r.rows.map((x, i) => `<li><p class="go2">차로 약 ${x.go}분</p><div class="h"><time>${toHM(x.at)}~${toHM(x.end)}</time><b>${esc(x.p.n)}</b></div>${x.warn.map(t => `<div class="warn tag">${esc(t)}</div>`).join('')}<div class="acts"><label class="tag">머무는 시간 <select data-stay="${i}" id="stay-${i}">${[30, 60, 90, 120, 150, 180].map(m => `<option value="${m}"${m === x.stay ? ' selected' : ''}>${m}분</option>`).join('')}</select></label><button data-up="${i}" aria-label="위로"${i ? '' : ' disabled'}>↑</button><button data-down="${i}" aria-label="아래로"${i < r.rows.length - 1 ? '' : ' disabled'}>↓</button><button data-del="${i}">빼기</button></div></li>`).join('');
+  $('c-sum').innerHTML = r.rows.length ? `<b>${toHM(r.home)} ${esc(S.base)} 도착</b><br><span class="tag">마지막 이동 약 ${r.back}분, 운전 합계 약 ${r.drive}분</span>` : '장소 카드에서 코스에 담거나, 자동으로 채우기를 눌러 시작하세요.';
+  $('copy').hidden = !r.rows.length; if (!r.rows.length) $('copy-text').hidden = true;
+  text = [`${d} 키즈부산 코스`, `${S.start} ${S.base} 출발`, ...r.rows.map(x => `${toHM(x.at)}~${toHM(x.end)} ${x.p.n} (${x.p.ad})${x.warn.length ? ' ※ ' + x.warn.join(', ') : ''}`), `${toHM(r.home)} ${S.base} 도착`].join('\n');
+  $('copy-text').value = text;
+}
+
+/* 화면 갱신 */
+function render(refit) {
+  save(); compute();
+  for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === S.tab);
+  for (const b of $('filters').children) b.setAttribute('aria-pressed', b.dataset.f === S.filter);
+  if (refit) fit();
+  drawMarks(); drawList(); card(); drawCourse();
+}
+function layout() {
+  document.querySelector('main').className = S.plan ? 'plan' : S.list ? 'list' : '';
+  $('find').hidden = S.plan; $('course').hidden = !S.plan;
+  $('v-map').setAttribute('aria-pressed', !S.list); $('v-list').setAttribute('aria-pressed', S.list);
+  map.invalidateSize({ pan: false });
+}
+function setView(list) { S.list = list; layout(); render(!list); }
+function setPlan(on) { S.plan = on; if (on) { S.sel = null; S.list = false; } say(''); layout(); render(true); $('side').scrollTop = 0; }
+
+$('base').innerHTML = M.bases.map(b => `<option>${b[0]}</option>`).join('');
+$('tabs').innerHTML = TABS.map(t => `<button role="tab" data-t="${t[0]}">${t[1]}</button>`).join('');
+$('filters').innerHTML = FILTERS.map(f => `<button data-f="${f[0]}" title="${f[2]}">${f[1]}</button>`).join('');
+$('base').value = S.base; $('age').value = S.month ?? ''; $('date').value = S.date; $('start').value = S.start;
+const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+on('base', 'change', ev => { S.base = ev.target.value; render(true); });
+on('age', 'change', ev => { S.month = ev.target.value ? +ev.target.value : null; render(true); });
+on('date', 'change', ev => { S.date = ev.target.value || today; ev.target.value = S.date; render(); });
+on('start', 'change', ev => { S.start = ev.target.value || '09:30'; ev.target.value = S.start; render(); });
+on('q', 'input', ev => { S.q = ev.target.value; render(true); });
+on('only-open', 'change', ev => { S.open = ev.target.checked; render(true); });
+on('tabs', 'click', ev => { const t = ev.target.dataset.t; if (!t) return; S.tab = t; S.sel = null; S.plan = false; const any = ALL.filter(p => p.t.includes(t)); if (!any.some(FILTERS.find(f => f[0] === S.filter)[3])) S.filter = 'all'; layout(); render(true); });
+on('filters', 'click', ev => { if (ev.target.dataset.f) { S.filter = ev.target.dataset.f; render(true); } });
+on('v-map', 'click', () => setView(false)); on('v-list', 'click', () => setView(true));
+on('outside', 'click', fit);
+on('places', 'click', ev => { if (ev.target.id === 'relax') { S.filter = 'all'; return render(true); } const b = ev.target.closest('[data-id]'); if (b) select(b.dataset.id); });
+on('card', 'click', ev => {
+  if (ev.target.id === 'x') { S.sel = null; card(); drawMarks(); }
+  if (ev.target.id === 'put') { if (toggle(S.sel)) render(); else ev.target.textContent = '코스가 가득 찼습니다(7곳)'; }
+});
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && S.sel) { S.sel = null; card(); drawMarks(); } });
+on('open-course', 'click', () => setPlan(true)); on('close-course', 'click', () => setPlan(false));
+on('auto', 'click', () => { auto(); render(true); });
+on('sort', 'click', () => { if (S.stops.length < 2) return say('두 곳 이상 담으면 순서를 정할 수 있습니다.'); order(); say('운영시간과 점심시간, 운전 시간을 따져 순서를 정했습니다.'); render(); });
+on('clear', 'click', () => { S.stops = []; say(''); render(); });
+on('add', 'change', ev => { if (ev.target.value && toggle(ev.target.value)) { say(''); render(true); } else ev.target.value = ''; });
+on('stops', 'change', ev => { if (ev.target.dataset.stay) { S.stops[ev.target.dataset.stay].stay = +ev.target.value; render(); } });
+on('stops', 'click', ev => {
+  const d = ev.target.dataset, a = S.stops, swap = (i, j) => { [a[i], a[j]] = [a[j], a[i]]; };
+  if (d.up) swap(+d.up, +d.up - 1); else if (d.down) swap(+d.down, +d.down + 1); else if (d.del) a.splice(+d.del, 1); else return;
+  render();
+});
+on('copy', 'click', async () => { try { await navigator.clipboard.writeText(text); say('복사했습니다.'); } catch { $('copy-text').hidden = false; $('copy-text').select(); say('자동 복사가 막혀 있어 아래에 글로 펼쳤습니다.'); } });
+
+map.setView([35.17, 129.07], 11);
+paint(); for (const k of ['wood', 'sea', 'r2', 'r1']) ground[k].addTo(map);
+const floor = () => { if (map.getSize().x) map.setMinZoom(Math.max(9.5, map.getBoundsZoom(ext, true))); };
+map.on('resize', floor); floor(); weights();
+map.on('zoomend', weights); map.on('moveend', () => { drawMarks(); drawList(); });
+map.on('click', () => { if (S.sel) { S.sel = null; card(); drawMarks(); } });
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', paint);
+const themeWatch = new MutationObserver(paint); themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+layout(); render(true);
+}
+</script>
+</body>
+</html>
