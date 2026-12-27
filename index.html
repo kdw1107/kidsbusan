@@ -35,6 +35,7 @@ main{flex:1;display:grid;grid-template-columns:390px minmax(0,1fr);min-height:0}
 main.list{grid-template-columns:minmax(0,1fr)}main.list #mapbox{display:none}main.list #places{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));column-gap:28px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{padding:8px 14px}
+.kinds{margin-top:10px;gap:6px}.kinds button{padding:6px 11px;font-size:14px;border-radius:12px}.kinds i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);border:1px solid #fff8;margin-right:6px}
 #q{width:100%;margin-bottom:10px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0}
 .row p,.note{margin:0;color:var(--dim);font-size:14px}
@@ -82,7 +83,7 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
  .top{gap:8px}.top label{flex:1 1 100px;font-size:13px;flex-direction:column;align-items:stretch;gap:2px}.top select,.top input{width:100%;padding:0 8px}.top label{order:1}
  main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
  #side{border:0;padding:10px 16px}
- main:not(.list):not(.plan) :is(#below,#q,#side .check){display:none}
+ main:not(.list):not(.plan) :is(#below,#q,#kinds,#side .check){display:none}
  main.list{grid-template-rows:minmax(0,1fr)}main.plan{grid-template-rows:minmax(0,1fr)}main.plan #mapbox{display:none}
  .row{margin:8px 0 0}#card{left:8px;right:8px;bottom:8px;width:auto;max-height:80%}
 }
@@ -105,6 +106,7 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
     <section id="find">
       <input id="q" type="search" placeholder="장소 이름이나 구 이름" aria-label="장소 검색">
       <div class="chips" id="filters" role="group" aria-label="보기 기준"></div>
+      <div class="chips kinds" id="kinds" role="group" aria-label="장소 유형"></div>
       <label class="check"><input type="checkbox" id="only-open">방문일에 여는 곳만</label>
       <div class="row"><p id="sum" aria-live="polite"></p><div class="seg"><button id="v-map" aria-pressed="true">지도</button><button id="v-list" aria-pressed="false">목록</button></div></div>
       <div id="below">
@@ -112,7 +114,7 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
         <h2 id="count"></h2>
         <button id="outside" hidden></button>
         <ul id="places"></ul>
-        <p class="note" style="margin-top:16px">2026년 12월 27일에 공개된 안내를 검색해 정리했습니다. 이동 시간은 도로 종류별 평균 속도로 계산한 값이며 실시간 교통은 반영하지 않습니다. 출발 전에 운영 여부를 확인하세요.</p>
+        <p class="note" style="margin-top:16px">들락날락은 부산시 공공데이터(2026년 8월 12일 기준), 나머지는 2026년 12월 27일에 검색한 공개 안내로 정리했습니다. 이동 시간은 도로 종류별 평균 속도로 계산한 값이며 실시간 교통은 반영하지 않습니다. 출발 전에 운영 여부를 확인하세요.</p>
       </div>
     </section>
     <section id="course" hidden>
@@ -138,8 +140,8 @@ const $ = id => document.getElementById(id), M = window.MAP, ALL = window.PLACES
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const byId = Object.fromEntries(ALL.map(p => [p.id, p]));
 const TABS = [['play', '키즈카페/룸'], ['eat', '놀이방 식당'], ['class', '강좌 시간표'], ['care', '맡기는 체험'], ['stay', '키즈펜션'], ['free', '36개월 미만 무료']];
-const KIND = { public: ['공공 놀이실', '#16803f', '공'], private: ['민간 키즈카페', '#c2410c', '민'], museum: ['박물관·과학관', '#6d3fd1', '박'], eat: ['놀이방 식당', '#b4233c', '식'], class: ['강좌', '#0b7285', '강'], care: ['시간제 돌봄', '#a21a7a', '돌'], stay: ['숙소', '#8a5a00', '숙'], paid: ['관광시설', '#1c5fb8', '관'], park: ['수목원', '#4b7315', '숲'] };
-const STAY = { public: 90, private: 120, museum: 90, eat: 60, class: 60, care: 120, stay: 60, paid: 120, park: 60 };
+const KIND = { dl: ['들락날락', '#0d7a6b', '들'], public: ['공공 놀이실', '#16803f', '공'], private: ['민간 키즈카페', '#c2410c', '민'], museum: ['박물관·과학관', '#6d3fd1', '박'], eat: ['놀이방 식당', '#b4233c', '식'], class: ['강좌', '#5b5f97', '강'], care: ['시간제 돌봄', '#a21a7a', '돌'], stay: ['숙소', '#8a5a00', '숙'], paid: ['관광시설', '#1c5fb8', '관'], park: ['수목원', '#4b7315', '숲'] };
+const STAY = { dl: 60, public: 90, private: 120, museum: 90, eat: 60, class: 60, care: 120, stay: 60, paid: 120, park: 60 };
 const FILTERS = [
   ['cheap', '가성비', '보호자 1명과 아이 1명이 1만 원 이하', p => costFor(p, S.month) != null && costFor(p, S.month) <= 10000],
   ['sure', '확인된 곳', '공식 안내나 소개 글에서 이용 정보를 확인', p => p.v !== 'C'],
@@ -152,7 +154,7 @@ const key = Object.fromEntries([...M.bases.map(b => b[0]), ...M.ids].map((k, i) 
 const mins = (a, b) => M.min[key[a]][key[b]];
 const pad = n => String(n).padStart(2, '0'), now = new Date();
 const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-const S = { tab: 'play', filter: 'cheap', base: M.bases[0][0], month: null, date: today, q: '', open: false, list: false, plan: false, sel: null, start: '09:30', stops: [] };
+const S = { tab: 'play', filter: 'cheap', kind: '', base: M.bases[0][0], month: null, date: today, q: '', open: false, list: false, plan: false, sel: null, start: '09:30', stops: [] };
 // 저장소가 막힌 브라우저에서도 화면은 그대로 동작한다
 try {
   const o = JSON.parse(localStorage.getItem('kidsbusan') || '{}');
@@ -192,7 +194,7 @@ function weights() {
   if (z >= 11.5) { ground.r3.setStyle({ weight: z < 13 ? .8 : 2.2 }); if (!map.hasLayer(ground.r3)) { ground.r3.addTo(map); ground.r2.bringToFront(); ground.r1.bringToFront(); route.bringToFront(); } } else ground.r3.remove();
 }
 
-let shown = [];
+let shown = [], kinds = [];
 const icon = (html, size, anchor, cls) => L.divIcon({ html, iconSize: size, iconAnchor: anchor, className: cls });
 const pinSvg = (p, on) => `<svg width="${on ? 42 : 34}" height="${on ? 52 : 42}" viewBox="0 0 34 42"><path d="M17 1.5A15.500 15.500 0 0 1 32.500 17C32.500 28 17 40.500 17 40.500S1.500 28 1.500 17A15.500 15.500 0 0 1 17 1.500Z" fill="${KIND[p.k][1]}" stroke="#fff" stroke-width="${on ? 3 : 2}"/><text x="17" y="22">${KIND[p.k][2]}</text></svg>`;
 function drawMarks() {
@@ -247,8 +249,11 @@ function fit() {
 /* 찾기 */
 function compute() {
   const f = FILTERS.find(x => x[0] === S.filter)[3], q = S.q.trim().toLowerCase();
-  shown = ALL.filter(p => p.t.includes(S.tab) && f(p) && fits(p, S.month) !== false && (!q || (p.n + p.ad + p.g + KIND[p.k][0]).toLowerCase().includes(q)) && (!S.open || openOn(p, S.date).s === 'open'))
+  const pool = ALL.filter(p => p.t.includes(S.tab) && f(p) && fits(p, S.month) !== false && (!q || (p.n + p.ad + p.g + KIND[p.k][0]).toLowerCase().includes(q)) && (!S.open || openOn(p, S.date).s === 'open'))
     .sort((a, b) => (a.ll ? mins(S.base, a.id) : 999) - (b.ll ? mins(S.base, b.id) : 999));
+  kinds = Object.keys(KIND).map(k => [k, pool.filter(p => p.k === k).length]).filter(x => x[1]);
+  if (!kinds.some(x => x[0] === S.kind)) S.kind = '';
+  shown = pool.filter(p => !S.kind || p.k === S.kind);
 }
 function item(p) {
   const o = openOn(p, S.date);
@@ -297,7 +302,7 @@ function auto() {
   // 오전 놀이, 점심, 오후 관람 순으로 방문일에 열고 나이가 맞는 가까운 곳을 고른다
   const pick = (test, from) => ALL.filter(p => p.ll && p.v !== 'C' && fits(p, S.month) !== false && test(p)).sort((a, b) => mins(from, a.id) - mins(from, b.id))[0];
   const opens = p => openOn(p, S.date).s === 'open';
-  const a = pick(p => p.t.includes('play') && p.k !== 'museum' && opens(p), S.base) || pick(p => p.t.includes('play') && opens(p), S.base);
+  const a = pick(p => p.t.includes('play') && (p.k === 'public' || p.k === 'private') && opens(p), S.base) || pick(p => p.t.includes('play') && opens(p), S.base);
   const b = a && pick(p => p.k === 'eat' && mins(a.id, p.id) <= 20, a.id);
   const c = a && pick(p => p !== a && ['museum', 'park', 'paid'].includes(p.k) && opens(p), (b || a).id);
   const got = [a, b, c].filter(Boolean);
@@ -326,6 +331,8 @@ function render(refit) {
   save(); compute();
   for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === S.tab);
   for (const b of $('filters').children) b.setAttribute('aria-pressed', b.dataset.f === S.filter);
+  $('kinds').hidden = kinds.length < 2;
+  $('kinds').innerHTML = kinds.map(([k, c]) => `<button data-k="${k}" aria-pressed="${S.kind === k}"><i style="--c:${KIND[k][1]}"></i>${KIND[k][0]} ${c}</button>`).join('');
   if (refit) fit();
   drawMarks(); drawList(); card(); drawCourse();
 }
@@ -349,8 +356,9 @@ on('date', 'change', ev => { S.date = ev.target.value || today; ev.target.value 
 on('start', 'change', ev => { S.start = ev.target.value || '09:30'; ev.target.value = S.start; render(); });
 on('q', 'input', ev => { S.q = ev.target.value; render(true); });
 on('only-open', 'change', ev => { S.open = ev.target.checked; render(true); });
-on('tabs', 'click', ev => { const t = ev.target.dataset.t; if (!t) return; S.tab = t; S.sel = null; S.plan = false; const any = ALL.filter(p => p.t.includes(t)); if (!any.some(FILTERS.find(f => f[0] === S.filter)[3])) S.filter = 'all'; layout(); render(true); });
+on('tabs', 'click', ev => { const t = ev.target.dataset.t; if (!t) return; S.tab = t; S.kind = ''; S.sel = null; S.plan = false; const any = ALL.filter(p => p.t.includes(t)); if (!any.some(FILTERS.find(f => f[0] === S.filter)[3])) S.filter = 'all'; layout(); render(true); });
 on('filters', 'click', ev => { if (ev.target.dataset.f) { S.filter = ev.target.dataset.f; render(true); } });
+on('kinds', 'click', ev => { const k = ev.target.closest('[data-k]')?.dataset.k; if (k) { S.kind = S.kind === k ? '' : k; render(true); document.querySelector(`[data-k="${k}"]`)?.focus(); } });
 on('v-map', 'click', () => setView(false)); on('v-list', 'click', () => setView(true));
 on('outside', 'click', fit);
 on('places', 'click', ev => { if (ev.target.id === 'relax') { S.filter = 'all'; return render(true); } const b = ev.target.closest('[data-id]'); if (b) select(b.dataset.id); });

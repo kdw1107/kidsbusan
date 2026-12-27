@@ -10,6 +10,11 @@ assert.equal(L.openOn(P('mu-sea'), '2026-12-29').txt, '09:00~18:00');
 assert.equal(L.openOn(P('mu-sea'), '2027-01-01').s, 'closed');
 assert.equal(L.openOn(P('fr-sealife'), '2027-01-01').s, 'unknown');
 assert.equal(L.openOn(P('cc-buk'), '2026-12-29').s, 'unknown');
+const D = n => places.find(p => p.n.startsWith(n));
+assert.equal(L.openOn(D('금정체육공원'), '2026-12-29').s, 'closed'); // 월·화 휴관
+assert.equal(L.openOn(D('나르며'), '2026-12-27').s, 'closed'); // 일·월 휴관
+assert.equal(L.openOn(D('부산시청 들락날락'), '2026-12-27').s, 'open');
+assert.equal(L.openOn(D('부산시청 들락날락'), '2027-01-01').s, 'closed');
 assert.equal(L.fits(P('mu-science'), 6), false);
 assert.equal(L.fits(P('cc-buk'), 6), null);
 assert.equal(L.costFor(P('fr-sealife'), 24), 30000);

@@ -6,4 +6,5 @@
 - `tools/build_map.py`: 배경 지도와 도로 기준 이동 시간을 계산해 `data/map.js`를 만듭니다. 장소를 고치면 다시 실행하세요. `pip install pyarrow shapely scipy`가 필요합니다.
 - `logic.js`: 운영일, 나이, 코스 계산. 검사는 `node logic.test.js`로 합니다.
 
+들락날락 정보: 부산광역시 공공데이터(data.go.kr 15143547, 2026-08-12 기준). 원본은 위도와 경도 열이 서로 바뀌어 있어 바로잡았습니다.
 지도 데이터: © OpenStreetMap 기여자(ODbL), Overture Maps Foundation. 지도 라이브러리: Leaflet(BSD-2).
