@@ -28,6 +28,33 @@ assert.match(r.rows[0].warn[0], /입장 마감/);
 r = L.bestOrder([{ p: P('eat-matna'), stay: 60 }, { p: P('mu-sea'), stay: 90 }], opt);
 assert.equal(r[0].p.id, 'mu-sea'); // 놀고 나서 점심
 
+// 휴무 규칙
+const s = (n, d) => L.openOn(D(n), d).s;
+assert.equal(s('정관도서관', '2027-01-11'), 'closed'); // 둘째 월요일
+assert.equal(s('정관도서관', '2027-01-04'), 'open');
+assert.equal(s('바다Dream', '2027-01-26'), 'closed'); // 넷째 화요일
+assert.equal(s('부산119', '2027-03-02'), 'closed'); // 삼일절 다음날
+assert.equal(s('부산근현대', '2027-02-10'), 'closed'); // 월요일이 낀 설 연휴 다음날
+assert.equal(s('부산근현대', '2027-05-06'), 'open'); // 어린이날(수) 다음날은 해당 없음
+assert.equal(s('솔벗작은도서관', '2027-05-01'), 'closed'); // 노동절
+r = L.schedule([{ p: P('fr-sealife'), stay: 60 }], { ...opt, start: 18 * 60 });
+assert.match(r.rows[0].warn[0], /입장 마감\(18:00\)/);
+assert.deepEqual(L.courseCost([{ p: P('fr-sealife'), stay: 60 }, { p: P('eat-matna'), stay: 60 }], 24), { won: 30000, unknown: 1 });
+
+// 검색
+for (const q of ['시민 공원', '시민공원', '키즈까페 시민공원', '부산시민공원 키즈카페']) assert.ok(L.matches(P('kc-citizen').n, q), q);
+assert.ok(!L.matches(P('kc-citizen').n, '해운대'));
+
+// 추천 코스: 닫힌 곳이 없고, 다시 고르면 다른 코스가 나온다
+const mins = (a, b) => { const k = x => { const i = M.bases.findIndex(y => y[0] === x); return i < 0 ? M.bases.length + M.ids.indexOf(x) : i; }; return M.min[k(a)][k(b)]; };
+const stayOf = { dl: 60, public: 90, private: 120, museum: 90, eat: 60, paid: 120, park: 60 };
+for (const [base] of M.bases) for (const iso of ['2027-01-04', '2027-01-09', '2027-02-08']) {
+  const o = { base, start: 570, iso, month: 30, travel: mins }, a = L.suggest(places, o, stayOf), b = L.suggest(places, o, stayOf, 1);
+  assert.ok(a.length, base + iso);
+  assert.ok(a.every(x => L.openOn(x.p, iso).s !== 'closed'));
+  assert.notDeepEqual(a.map(x => x.p.id), b.map(x => x.p.id));
+}
+
 // 코스 링크: 모든 장소가 그대로 오가고, 잘못된 값은 걸러진다
 const names = M.bases.map(b => b[0]), usable = id => !!P(id)?.ll, open = h => L.unpackCourse(h, names, ['6', '30'], usable);
 for (const id of M.ids) {

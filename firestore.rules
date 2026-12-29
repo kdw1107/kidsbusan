@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // 관리자는 콘솔에서 admins/{uid} 문서를 만들어 지정한다. 10분 안에 비밀번호를 다시 입력해야 한다
+    function admin() {
+      return request.auth != null
+        && exists(/databases/$(db)/documents/admins/$(request.auth.uid))
+        && request.auth.token.auth_time > request.time.toMillis() / 1000 - 600;
+    }
+    // 저장한 코스는 본인만 읽고 쓴다. 관리자도 화면에서 볼 수 없다
+    match /users/{uid}/courses/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'c'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.c is string && request.resource.data.c.size() <= 400 && request.resource.data.c.matches('c--[a-z0-9-]+');
+    }
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+    // 비밀번호 초기화 요청. 로그인하지 못한 사람이 남기므로 쓰기만 열어 두고, 읽기와 지우기는 관리자만
+    match /resetRequests/{email} {
+      allow create: if request.resource.data.keys().hasOnly(['email'])
+        && request.resource.data.email == email && email.size() <= 100
+        && email.matches('[^@ ]+@[^@ ]+[.][^@ ]+');
+      allow read, delete: if admin();
+    }
+  }
+}

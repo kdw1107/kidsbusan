@@ -79,6 +79,6 @@ const loadNaver = id => new Promise((ok, no) => {
   s.src = 'https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + encodeURIComponent(id);
   s.onload = () => window.naver?.maps?.Map ? ok() : no(new Error('네이버 지도 초기화 실패'));
   s.onerror = () => no(new Error('네이버 지도 스크립트를 불러오지 못함'));
-  setTimeout(no, 8000, new Error('네이버 지도 응답 없음'));
+  setTimeout(no, 5000, new Error('네이버 지도 응답 없음'));
   document.head.append(s);
 });

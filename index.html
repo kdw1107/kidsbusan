@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>키즈부산</title>
+<meta name="description" content="부산에서 아이와 갈 곳을 지도로 찾고 하루 코스를 짜 보세요.">
+<meta property="og:title" content="키즈부산"><meta property="og:type" content="website">
+<meta property="og:description" content="부산에서 아이와 갈 곳을 지도로 찾고 하루 코스를 짜 보세요.">
+<meta property="og:url" content="https://kdw1107.github.io/kidsbusan/"><meta property="og:image" content="https://kdw1107.github.io/kidsbusan/og.png">
+<link rel="icon" href="icon.svg">
 <meta name="claude:search" content="부산에서 아이와 갈 곳을 지도와 목록으로 찾는 나들이 앱. 기준지, 방문일, 아이 나이를 고르면 키즈카페, 놀이방 식당, 강좌, 맡기는 체험, 키즈펜션, 36개월 미만 무료 시설을 도로 이동 시간 순으로 보여 주고 하루 코스 시간표를 짜 준다. 어두운 남색 지도와 색깔 핀이 있는 키즈 지도, 육아 나들이 플래너.">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <style>
@@ -70,6 +75,11 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
 .leaflet-container{font:inherit}
 #ctl{position:absolute;z-index:900;top:10px;right:10px;display:grid;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px #0004}
 #ctl button{width:48px;min-height:46px;padding:0;border-radius:0;font-size:14px;border-bottom:1px solid var(--line)}#ctl button:not([aria-pressed=true]){background:var(--bg)}#ctl :is(#zoom-in,#zoom-out){font-size:22px}#ctl :focus-visible{outline-offset:-3px}
+#account{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:18px;padding:18px;background:var(--bg);color:var(--ink);box-shadow:0 8px 40px #0008}#account::backdrop{background:#0008}
+#account h2{margin:0 52px 6px 0;font-size:20px}#account .x{position:absolute;right:12px;top:12px;width:44px;padding:0}#acc-msg{margin:0 0 6px;min-height:21px;font-size:14px}
+#account form{display:grid;gap:12px;margin:10px 0 14px}#account form label:not(.check){font-size:14px;color:var(--dim)}#account form label:not(.check) input{display:block;width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;margin-top:2px}
+#account .terms{background:var(--soft);border-radius:12px;padding:10px 12px}#account .acts+.note{margin-top:12px}#acc-list{margin-bottom:14px}#acc-list li{padding:10px 0;border-bottom:1px solid var(--line)}#acc-list .acts{margin-top:6px}#account button:disabled{opacity:.55}
+#map .wait{position:absolute;inset:40% 0 auto;text-align:center;color:var(--dim);margin:0}
 #map.light{color-scheme:light}
 .leaflet-control-attribution{background:var(--bg)!important;color:var(--dim)!important;font-size:13px}
 .leaflet-control-attribution a{color:var(--link)}
@@ -88,6 +98,9 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
  main.list{grid-template-rows:minmax(0,1fr)}main.plan{grid-template-rows:minmax(0,1fr)}main.plan #mapbox{display:none}
  .row{margin:8px 0 0}#card{left:8px;right:8px;bottom:8px;width:auto;max-height:80%}
 }
+@media(max-width:820px) and (max-height:640px){
+ html,body{height:auto}main:not(.list):not(.plan) #mapbox{height:max(300px,60vh)}
+}
 @media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
 </style>
 </head>
@@ -99,6 +112,7 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
     <label>방문일<input id="date" type="date"></label>
     <label>아이 나이<select id="age"><option value="">전체</option><option value="6">0~11개월</option><option value="18">12~23개월</option><option value="30">24~35개월</option><option value="42">만 3세</option><option value="54">만 4세</option><option value="66">만 5세</option><option value="78">만 6세</option><option value="102">초등학생</option></select></label>
     <button class="go" id="open-course">코스 짜기</button>
+    <button id="open-account" hidden>로그인</button>
   </div>
   <nav role="tablist" aria-label="장소 종류" id="tabs"></nav>
 </header>
@@ -109,6 +123,7 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
       <div class="chips" id="filters" role="group" aria-label="보기 기준"></div>
       <div class="chips kinds" id="kinds" role="group" aria-label="장소 유형"></div>
       <label class="check"><input type="checkbox" id="only-open">방문일에 여는 곳만</label>
+      <label class="check" id="sure-box" hidden><input type="checkbox" id="only-sure">나이 기준이 확인된 곳만</label>
       <div class="row"><p id="sum" aria-live="polite"></p><div class="seg"><button id="v-map" aria-pressed="true">지도</button><button id="v-list" aria-pressed="false">목록</button></div></div>
       <div id="below">
         <div id="times" hidden></div>
@@ -122,9 +137,10 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
       <div class="row"><h2 style="margin:0">하루 코스</h2><button id="close-course">닫기</button></div>
       <div id="got" role="alert" hidden><p id="got-text"></p><div class="acts"><button class="go" id="got-open">받은 코스 열기</button><button id="got-keep">내 코스 유지</button></div></div>
       <p class="note" id="c-head"></p>
+      <p class="warn" id="c-past" style="margin:4px 0" hidden>지난 날짜입니다. 위에서 방문일을 바꿔 주세요.</p>
       <div class="f"><label>출발 시각<input id="start" type="time" value="09:30"></label><label>장소 추가<select id="add"></select></label></div>
       <div class="acts"><button class="go" id="auto">자동으로 채우기</button><button id="sort">순서 최적화</button><button id="clear">비우기</button></div>
-      <p class="note" id="c-msg" role="status" style="margin-top:10px"></p>
+      <p class="note" id="c-msg" role="status" style="margin-top:10px"></p><button id="undo" hidden>되돌리기</button>
       <ol id="stops"></ol>
       <p id="c-sum"></p>
       <div class="acts" id="share" hidden><button class="go" id="copy-link">코스 링크 복사</button><button id="copy">코스 글로 복사</button></div>
@@ -133,10 +149,12 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
   </div>
   <div id="mapbox"><div id="map"></div><div id="ctl" role="group" aria-label="지도 조작"><button id="zoom-in" aria-label="확대">+</button><button id="zoom-out" aria-label="축소">−</button><button id="fit" title="장소가 모두 보이게 맞춤">맞춤</button><button id="traffic" aria-pressed="false" hidden>교통</button></div><aside id="card" hidden aria-label="장소 정보"></aside></div>
 </main>
+<dialog id="account" aria-labelledby="acc-title"><button class="x" id="acc-close" aria-label="닫기">✕</button><h2 id="acc-title">로그인</h2><p id="acc-msg" role="status"></p><div id="acc-body"></div></dialog>
 <script src="vendor/leaflet.js"></script>
 <script src="data/map.js"></script>
 <script src="logic.js"></script>
 <script src="maps.js"></script>
+<script src="account.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), M = window.MAP, ALL = window.PLACES;
@@ -155,16 +173,16 @@ const GU = [['강서구', 35.150, 128.905], ['북구', 35.222, 129.022], ['사�
 
 const key = Object.fromEntries([...M.bases.map(b => b[0]), ...M.ids].map((k, i) => [k, i]));
 const mins = (a, b) => M.min[key[a]][key[b]];
-const pad = n => String(n).padStart(2, '0'), now = new Date();
-const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-const S = { tab: 'play', filter: 'cheap', kind: '', base: M.bases[0][0], month: null, date: today, q: '', open: false, list: false, plan: false, sel: null, start: '09:30', stops: [] };
+const pad = n => String(n).padStart(2, '0'), ymd = t => t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
+let today = ymd(new Date());
+const S = { tab: 'play', filter: 'cheap', kind: '', base: M.bases[0][0], month: null, date: today, q: '', open: false, sure: false, back: null, list: false, plan: false, sel: null, start: '09:30', stops: [] };
 // 저장소가 막힌 브라우저에서도 화면은 그대로 동작한다
 try {
   const o = JSON.parse(localStorage.getItem('kidsbusan') || '{}');
   if (M.bases.some(b => b[0] === o.base)) S.base = o.base;
   if ([...$('age').options].some(e => e.value && +e.value === o.month)) S.month = o.month;
-  if (/^\d\d:\d\d$/.test(o.start)) S.start = o.start;
-  if (Array.isArray(o.stops)) S.stops = o.stops.filter(x => byId[x.id]?.ll && x.stay > 0).slice(0, 7);
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(o.start)) S.start = o.start;
+  if (Array.isArray(o.stops)) S.stops = o.stops.filter(x => Object.hasOwn(byId, x.id) && byId[x.id].ll && [30, 60, 90, 120, 150, 180].includes(x.stay)).filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).slice(0, 7);
 } catch {}
 const save = () => { try { localStorage.setItem('kidsbusan', JSON.stringify({ base: S.base, month: S.month, start: S.start, stops: S.stops })); } catch {} };
 const won = p => { const c = costFor(p, S.month); return c === 0 ? '무료' : c == null ? '요금 확인 필요' : (p.unit ? p.unit + ' ' : '보호자+아이 약 ') + c.toLocaleString() + '원'; };
@@ -175,6 +193,8 @@ const dot = p => `<span class="dot" style="--c:${KIND[p.k][1]}" aria-hidden="tru
 /* 지도 (그리는 코드는 maps.js) */
 // 네이버 클라우드 Maps 의 Client ID. 화면에 드러나도 되는 값이며, 등록한 웹 주소에서만 동작한다. Client Secret 은 넣지 않는다
 const NAVER_ID = '9o2n5a5m4c';
+// Firebase 웹 설정 { apiKey, authDomain, projectId }. 비어 있으면 로그인 버튼이 나오지 않는다. 준비 방법은 README
+const FIREBASE = null;
 // claude.ai 는 네이버 지도를 막으므로 GitHub Pages 와 개발용 주소에서만 쓴다
 const HOSTED = /\.github\.io$|^localhost$/.test(location.hostname);
 let view = { size: () => ({ x: 0, y: 0 }), resize() {}, theme() {}, destroy() {} }; // 지도가 뜨기 전
@@ -226,16 +246,18 @@ function drawMarks() {
   const pts = S.plan && S.stops.length ? [base.slice(1), ...S.stops.map(x => byId[x.id].ll), base.slice(1)] : [];
   view.route(pts);
 }
-function fit() {
+// 좁은 화면에서는 먼 곳까지 다 담으면 핀이 뭉치므로 가까운 70%에 맞춘다. all 이면 전부
+function fit(all) {
   if (!view.size().x || S.plan && !S.stops.length) return;
   const ps = S.plan ? S.stops.map(x => byId[x.id]) : shown.filter(p => p.ll);
+  if (!all && !S.plan && view.size().x < 600 && ps.length > 10) ps.length = Math.ceil(ps.length * .7);
   view.fit([M.bases[key[S.base]].slice(1), ...ps.map(p => p.ll)], 14);
 }
 
 /* 찾기 */
 function compute() {
-  const f = FILTERS.find(x => x[0] === S.filter)[3], q = S.q.trim().toLowerCase();
-  const pool = ALL.filter(p => p.t.includes(S.tab) && f(p) && fits(p, S.month) !== false && (!q || (p.n + p.ad + p.g + KIND[p.k][0]).toLowerCase().includes(q)) && (!S.open || openOn(p, S.date).s === 'open'))
+  const f = FILTERS.find(x => x[0] === S.filter)[3], q = S.q.trim();
+  const pool = ALL.filter(p => p.t.includes(S.tab) && f(p) && fits(p, S.month) !== false && (!q || matches([p.n, p.ad, p.g, KIND[p.k][0], costFor(p, S.month) === 0 ? '무료' : '', p.memo].join(' '), q)) && (!S.sure || S.month == null || fits(p, S.month)) && (!S.open || openOn(p, S.date).s === 'open'))
     .sort((a, b) => (a.ll ? mins(S.base, a.id) : 999) - (b.ll ? mins(S.base, b.id) : 999));
   kinds = Object.keys(KIND).map(k => [k, pool.filter(p => p.k === k).length]).filter(x => x[1]);
   if (!kinds.some(x => x[0] === S.kind)) S.kind = '';
@@ -263,38 +285,44 @@ function card() {
   if (!p) return;
   const o = openOn(p, S.date), inC = S.stops.some(x => x.id === p.id), day = DAYS[new Date(S.date + 'T00:00').getDay()];
   const rows = [['방문일', `<span class="${o.s === 'closed' ? 'warn' : ''}">${+S.date.slice(5, 7)}월 ${+S.date.slice(8)}일(${day}) ${o.txt}</span>`],
-    ['운영', p.hrs ? p.hrs.map(h => h[0].split('').join('·') + (h[1] ? ' ' + h[1] + '~' + h[2] : '')).join('<br>') + (p.last ? '<br>입장 마감 ' + p.last : '') : '확인 필요'],
+    ['운영', p.hrs ? p.hrs.map(h => h[0].split('').join('·') + (h[1] ? ' ' + h[1] + '~' + h[2] : '') + (h[3] ? ' (입장 마감 ' + h[3] + ')' : '')).join('<br>') + (p.last ? '<br>입장 마감 ' + p.last : '') : '확인 필요'],
     ['나이', ageTxt(p)], ['요금', p.fee ? esc(p.fee) : '확인 필요'], ['예약', p.rsv ? esc(p.rsv) : '확인 필요'], ['주소', esc(p.ad) + (p.approx ? '<br><span class="tag">지도 핀은 대략적인 위치입니다</span>' : '')],
     p.tel && ['전화', `<a href="tel:${p.tel}" style="color:var(--link)">${p.tel}</a>`], ['정보', LEVEL[p.v] + (p.src ? ` <a href="${esc(p.src)}" target="_blank" rel="noopener" style="color:var(--link)">출처 보기</a>` : '')]];
-  $('card').innerHTML = `<button class="x" id="x" aria-label="닫기">✕</button><h2>${esc(p.n)}</h2><span class="tag">${KIND[p.k][0]}${p.ll ? ` · ${S.base}에서 차로 약 ${mins(S.base, p.id)}분` : ''}</span><dl>${rows.filter(Boolean).map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${p.memo ? `<p style="margin:0 0 12px;font-size:15px">${esc(p.memo)}</p>` : ''}<div class="acts">${p.ll ? `<button class="go" id="put">${inC ? '코스에서 빼기' : '코스에 담기'}</button>` : ''}<a class="link" href="${naver(p)}" target="_blank" rel="noopener">네이버 지도</a></div>`;
+  $('card').innerHTML = `<button class="x" id="x" aria-label="닫기">✕</button><h2>${esc(p.n)}</h2><span class="tag">${KIND[p.k][0]}${p.ll ? ` · ${S.base}에서 차로 약 ${mins(S.base, p.id)}분` : ''}</span><dl>${rows.filter(Boolean).map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${p.memo ? `<p style="margin:0 0 12px;font-size:15px">${esc(p.memo)}</p>` : ''}<div class="acts">${p.ll ? `<button class="go" id="put">${inC ? '코스에서 빼기' : '코스에 담기'}</button>` : ''}<a class="link" href="${naver(p)}" target="_blank" rel="noopener">네이버 지도</a>${S.back == null ? '' : '<button id="to-list">목록으로</button>'}</div>`;
 }
 function select(id) {
-  S.sel = id; const p = byId[id];
-  if (S.list) setView(false);
+  const p = byId[id];
+  if (S.list) { S.back = $('side').scrollTop; setView(false); }
+  S.sel = id;
   if (p.ll && view.size().x && !view.has(p.ll, .15)) view.pan(p.ll);
-  card(); drawMarks();
+  card(); drawMarks(); $('x').focus();
+}
+// 목록에서 연 카드는 닫으면 보던 자리로 돌아간다
+function closeCard() {
+  const id = S.sel, y = S.back; S.sel = S.back = null;
+  if (y == null) { card(); return drawMarks(); }
+  setView(true); $('side').scrollTop = y; document.querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true });
 }
 
 /* 코스 */
 const real = () => S.stops.map(x => ({ p: byId[x.id], stay: x.stay }));
 const opt = () => ({ base: S.base, start: toMin(S.start), iso: S.date, month: S.month, travel: mins });
-const say = t => { $('c-msg').textContent = t; };
+let before = null;
+const say = (t, undo) => { $('c-msg').textContent = t; $('undo').hidden = !undo; if (!undo) before = null; };
 function toggle(id) {
   if (S.stops.some(x => x.id === id)) { S.stops = S.stops.filter(x => x.id !== id); return true; }
   if (S.stops.length >= 7) { say('한 코스에는 7곳까지 담을 수 있습니다.'); return false; }
   S.stops.push({ id, stay: STAY[byId[id].k] }); return true;
 }
+let turn = 0, asked = '';
 function auto() {
-  // 오전 놀이, 점심, 오후 관람 순으로 방문일에 열고 나이가 맞는 가까운 곳을 고른다
-  const pick = (test, from) => ALL.filter(p => p.ll && p.v !== 'C' && fits(p, S.month) !== false && test(p)).sort((a, b) => mins(from, a.id) - mins(from, b.id))[0];
-  const opens = p => openOn(p, S.date).s === 'open';
-  const a = pick(p => p.t.includes('play') && (p.k === 'public' || p.k === 'private') && opens(p), S.base) || pick(p => p.t.includes('play') && opens(p), S.base);
-  const b = a && pick(p => p.k === 'eat' && mins(a.id, p.id) <= 20, a.id);
-  const c = a && pick(p => p !== a && ['museum', 'park', 'paid'].includes(p.k) && opens(p), (b || a).id);
-  const got = [a, b, c].filter(Boolean);
-  if (!got.length) return say('방문일에 여는 것으로 확인된 곳이 없습니다. 날짜나 나이를 바꾸거나 직접 추가해 주세요.');
-  S.stops = got.map(p => ({ id: p.id, stay: STAY[p.k] })); order();
-  say(b ? '방문일과 나이에 맞춰 채웠습니다. 식당은 영업시간을 확인하세요.' : '가까운 놀이방 식당 정보가 없어 점심은 비워 두었습니다.');
+  const ask = [S.base, S.date, S.month, S.start].join(), had = S.stops;
+  turn = ask === asked ? turn + 1 : 0; asked = ask;
+  const got = suggest(ALL, opt(), STAY, turn);
+  if (!got.length) return say('이 날짜와 시각에 갈 수 있는 곳을 찾지 못했습니다. 날짜나 출발 시각을 바꾸거나 직접 추가해 주세요.');
+  S.stops = got.map(x => ({ id: x.p.id, stay: x.stay }));
+  say((got.some(x => openOn(x.p, S.date).s === 'unknown') ? '공휴일이라 쉬는 곳이 있을 수 있습니다. 가기 전에 꼭 확인하세요.' : '방문일과 나이에 맞춰 채웠습니다.') + (got.some(x => x.p.k === 'eat') ? '' : ' 맞는 놀이방 식당이 없어 식사는 비워 두었습니다.') + ' 다시 누르면 다른 코스가 나옵니다.', had.length);
+  before = had.length ? had : null;
 }
 function order() { S.stops = bestOrder(real(), opt()).map(x => ({ id: x.p.id, stay: x.stay })); }
 let text = '';
@@ -306,13 +334,15 @@ function drawCourse() {
   if (!S.plan) return;
   const d = `${+S.date.slice(5, 7)}월 ${+S.date.slice(8)}일(${DAYS[new Date(S.date + 'T00:00').getDay()]})`;
   $('c-head').textContent = `${d} ${S.base} 출발. 기준지, 방문일, 나이는 위에서 바꿀 수 있습니다.`;
+  $('c-past').hidden = S.date >= today;
   $('add').innerHTML = '<option value="">선택</option>' + TABS.map(([t, l]) => `<optgroup label="${l}">${ALL.filter(p => p.t[0] === t && p.ll && !S.stops.some(x => x.id === p.id)).map(p => `<option value="${p.id}">${esc(p.n)}</option>`).join('')}</optgroup>`).join('');
   const r = schedule(real(), opt());
   const home = M.bases[key[S.base]], at = [home, ...r.rows.map(x => [x.p.n, ...x.p.ll]), home];
   $('stops').innerHTML = r.rows.map((x, i) => `<li><p class="go2">차로 약 ${x.go}분 ${way(at[i], at[i + 1])}</p><div class="h"><time>${toHM(x.at)}~${toHM(x.end)}</time><b>${esc(x.p.n)}</b></div>${x.warn.map(t => `<div class="warn tag">${esc(t)}</div>`).join('')}<div class="acts"><label class="tag">머무는 시간 <select data-stay="${i}" id="stay-${i}">${[30, 60, 90, 120, 150, 180].map(m => `<option value="${m}"${m === x.stay ? ' selected' : ''}>${m}분</option>`).join('')}</select></label><button data-up="${i}" aria-label="위로"${i ? '' : ' disabled'}>↑</button><button data-down="${i}" aria-label="아래로"${i < r.rows.length - 1 ? '' : ' disabled'}>↓</button><button data-del="${i}">빼기</button></div></li>`).join('');
-  $('c-sum').innerHTML = r.rows.length ? `<b>${toHM(r.home)} ${esc(S.base)} 도착</b><br><span class="tag">마지막 이동 약 ${r.back}분, 운전 합계 약 ${r.drive}분</span><br>${way(at.at(-2), home)}` : '장소 카드에서 코스에 담거나, 자동으로 채우기를 눌러 시작하세요.';
+  const c = courseCost(real(), S.month), cost = c.unknown === S.stops.length ? '예상 비용: 요금 확인 필요' : `예상 비용 약 ${c.won.toLocaleString()}원${c.unknown ? ` + 요금 확인이 필요한 ${c.unknown}곳` : ''} (보호자 1명과 아이 1명)`;
+  $('c-sum').innerHTML = r.rows.length ? `<b>${toHM(r.home)} ${esc(S.base)} 도착</b><br><span class="tag">마지막 이동 약 ${r.back}분, 운전 합계 약 ${r.drive}분<br>${cost}</span><br>${way(at.at(-2), home)}` : '장소 카드에서 코스에 담거나, 자동으로 채우기를 눌러 시작하세요.';
   $('share').hidden = !r.rows.length; if (!r.rows.length) $('copy-text').hidden = true;
-  text = [`${d} 키즈부산 코스`, `${S.start} ${S.base} 출발`, ...r.rows.map(x => `${toHM(x.at)}~${toHM(x.end)} ${x.p.n} (${x.p.ad})${x.warn.length ? ' ※ ' + x.warn.join(', ') : ''}`), `${toHM(r.home)} ${S.base} 도착`].join('\n');
+  text = [`${d} 키즈부산 코스`, `${S.start} ${S.base} 출발`, ...r.rows.map(x => `${toHM(x.at)}~${toHM(x.end)} ${x.p.n} (${x.p.ad})${x.warn.length ? ' ※ ' + x.warn.join(', ') : ''}`), `${toHM(r.home)} ${S.base} 도착`, cost].join('\n');
 }
 
 // 페이지가 액자 안에서 열려 바깥 주소를 알 수 없으므로 적어 둔다
@@ -330,9 +360,9 @@ function useGot() {
   setPlan(true);
   say('받은 코스를 열었습니다. 고친 뒤 링크를 다시 복사해 보내면 됩니다.' + (lost ? ` 지금은 쓸 수 없는 장소 ${lost}곳은 빠졌습니다.` : ''));
 }
-function readLink() {
-  if (!location.hash.startsWith('#c--')) return;
-  got = unpackCourse(location.hash, NAMES, MONTHS, id => !!(Object.hasOwn(byId, id) && byId[id].ll));
+const readLink = () => { if (location.hash.startsWith('#c--')) openCourse(location.hash); };
+function openCourse(hash) {
+  got = unpackCourse(hash, NAMES, MONTHS, id => !!(Object.hasOwn(byId, id) && byId[id].ll));
   $('got').hidden = true;
   if (!got) { setPlan(true); return say('코스 링크가 잘렸거나 잘못되어 열 수 없습니다. 보낸 분께 링크를 다시 받아 주세요.'); }
   const mine = c => JSON.stringify([c.base, c.start, c.month, c.stops]);
@@ -345,8 +375,9 @@ function readLink() {
 /* 화면 갱신 */
 function render(refit) {
   save(); compute();
-  for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === S.tab);
+  for (const b of $('tabs').children) { b.setAttribute('aria-selected', b.dataset.t === S.tab); b.tabIndex = b.dataset.t === S.tab ? 0 : -1; }
   for (const b of $('filters').children) b.setAttribute('aria-pressed', b.dataset.f === S.filter);
+  $('sure-box').hidden = S.month == null;
   $('kinds').hidden = kinds.length < 2;
   $('kinds').innerHTML = kinds.map(([k, c]) => `<button data-k="${k}" aria-pressed="${S.kind === k}"><i style="--c:${KIND[k][1]}"></i>${KIND[k][0]} ${c}</button>`).join('');
   if (refit) fit();
@@ -358,8 +389,8 @@ function layout() {
   $('v-map').setAttribute('aria-pressed', !S.list); $('v-list').setAttribute('aria-pressed', S.list);
   view.resize();
 }
-function setView(list) { S.list = list; layout(); render(!list); }
-function setPlan(on) { S.plan = on; if (on) { S.sel = null; S.list = false; } say(''); layout(); render(true); $('side').scrollTop = 0; }
+function setView(list) { if (list) S.sel = S.back = null; S.list = list; layout(); render(!list); }
+function setPlan(on) { S.plan = on; if (on) { S.sel = S.back = null; S.list = false; } say(''); layout(); render(true); $('side').scrollTop = 0; }
 
 $('base').innerHTML = M.bases.map(b => `<option>${b[0]}</option>`).join('');
 $('tabs').innerHTML = TABS.map(t => `<button role="tab" data-t="${t[0]}">${t[1]}</button>`).join('');
@@ -372,34 +403,40 @@ on('date', 'change', ev => { S.date = ev.target.value || today; ev.target.value 
 on('start', 'change', ev => { S.start = ev.target.value || '09:30'; ev.target.value = S.start; render(); });
 on('q', 'input', ev => { S.q = ev.target.value; render(true); });
 on('only-open', 'change', ev => { S.open = ev.target.checked; render(true); });
-on('tabs', 'click', ev => { const t = ev.target.dataset.t; if (!t) return; S.tab = t; S.kind = ''; S.sel = null; S.plan = false; const any = ALL.filter(p => p.t.includes(t)); if (!any.some(FILTERS.find(f => f[0] === S.filter)[3])) S.filter = 'all'; layout(); render(true); });
+on('only-sure', 'change', ev => { S.sure = ev.target.checked; render(true); });
+on('tabs', 'keydown', ev => { const d = { ArrowRight: 'nextElementSibling', ArrowLeft: 'previousElementSibling' }[ev.key], t = d && ev.target[d]; if (t) { t.focus(); t.click(); } });
+on('tabs', 'click', ev => { const t = ev.target.dataset.t; if (!t) return; S.tab = t; S.kind = ''; S.sel = S.back = null; S.plan = false; const any = ALL.filter(p => p.t.includes(t)); if (!any.some(FILTERS.find(f => f[0] === S.filter)[3])) S.filter = 'all'; layout(); render(true); });
 on('filters', 'click', ev => { if (ev.target.dataset.f) { S.filter = ev.target.dataset.f; render(true); } });
 on('kinds', 'click', ev => { const k = ev.target.closest('[data-k]')?.dataset.k; if (k) { S.kind = S.kind === k ? '' : k; render(true); document.querySelector(`[data-k="${k}"]`)?.focus(); } });
 on('v-map', 'click', () => setView(false)); on('v-list', 'click', () => setView(true));
-on('outside', 'click', fit);
+on('outside', 'click', () => fit(true));
 on('places', 'click', ev => { if (ev.target.id === 'relax') { S.filter = 'all'; return render(true); } const b = ev.target.closest('[data-id]'); if (b) select(b.dataset.id); });
 on('card', 'click', ev => {
-  if (ev.target.id === 'x') { S.sel = null; card(); drawMarks(); }
-  if (ev.target.id === 'put') { if (toggle(S.sel)) render(); else ev.target.textContent = '코스가 가득 찼습니다(7곳)'; }
+  if (ev.target.id === 'x' || ev.target.id === 'to-list') closeCard();
+  if (ev.target.id === 'put') { if (toggle(S.sel)) { render(); $('put').focus(); } else ev.target.textContent = '코스가 가득 찼습니다(7곳)'; }
 });
-addEventListener('keydown', ev => { if (ev.key === 'Escape' && S.sel) { S.sel = null; card(); drawMarks(); } });
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && S.sel && !document.querySelector('dialog[open]')) closeCard(); });
 on('open-course', 'click', () => setPlan(true)); on('close-course', 'click', () => setPlan(false));
 on('auto', 'click', () => { auto(); render(true); });
 on('sort', 'click', () => { if (S.stops.length < 2) return say('두 곳 이상 담으면 순서를 정할 수 있습니다.'); order(); say('운영시간과 점심시간, 운전 시간을 따져 순서를 정했습니다.'); render(); });
-on('clear', 'click', () => { S.stops = []; say(''); render(); });
+on('clear', 'click', () => { const had = S.stops; if (!had.length) return; S.stops = []; say('코스를 비웠습니다.', true); before = had; render(); });
+on('undo', 'click', () => { S.stops = before; say('되돌렸습니다.'); render(true); });
 on('add', 'change', ev => { if (ev.target.value && toggle(ev.target.value)) { say(''); render(true); } else ev.target.value = ''; });
 on('stops', 'change', ev => { if (ev.target.dataset.stay) { S.stops[ev.target.dataset.stay].stay = +ev.target.value; render(); } });
 on('stops', 'click', ev => {
   const d = ev.target.dataset, a = S.stops, swap = (i, j) => { [a[i], a[j]] = [a[j], a[i]]; };
-  if (d.up) swap(+d.up, +d.up - 1); else if (d.down) swap(+d.down, +d.down + 1); else if (d.del) a.splice(+d.del, 1); else return;
+  if (d.up) swap(+d.up, +d.up - 1); else if (d.down) swap(+d.down, +d.down + 1); else if (d.del) { const had = [...a]; a.splice(+d.del, 1); say('한 곳을 뺐습니다.', true); before = had; } else return;
   render();
+  // 다시 그린 뒤에도 키보드 위치를 지킨다
+  const at = d.up ? +d.up - 1 : d.down ? +d.down + 1 : null;
+  (at == null ? $('undo') : document.querySelector(`[data-${d.up ? 'up' : 'down'}="${at}"]:enabled`) || document.querySelector(`[data-${d.up ? 'down' : 'up'}="${at}"]`)).focus();
 });
 on('copy', 'click', () => copy(text, '복사했습니다.'));
 on('copy-link', 'click', () => copy(HOME + '#' + packCourse(S, NAMES), '링크를 복사했습니다. 받은 사람은 이 코스를 열어 고칠 수 있습니다.'));
 on('got-open', 'click', useGot);
 on('got-keep', 'click', () => { got = null; $('got').hidden = true; say('내 코스를 그대로 두었습니다.'); });
 
-const events = { moved: () => { drawMarks(); drawList(); }, tapped: () => { if (S.sel) { S.sel = null; card(); drawMarks(); } } };
+const events = { moved: () => { drawMarks(); drawList(); }, tapped: () => { if (S.sel) { S.sel = S.back = null; card(); drawMarks(); } } };
 function useMap(make) {
   try { view.destroy(); } catch (e) { console.warn(e); } // 인증에 실패한 네이버 지도는 정리하다 멈출 수 있다
   const el = document.createElement('div'); el.id = 'map'; $('map').replaceWith(el);
@@ -407,13 +444,19 @@ function useMap(make) {
   view = make(el, M, events);
   render(true);
 }
-on('zoom-in', 'click', () => view.by?.(1)); on('zoom-out', 'click', () => view.by?.(-1)); on('fit', 'click', fit);
+on('zoom-in', 'click', () => view.by?.(1)); on('zoom-out', 'click', () => view.by?.(-1)); on('fit', 'click', () => fit(true));
 on('traffic', 'click', ev => { const show = ev.target.getAttribute('aria-pressed') !== 'true'; ev.target.setAttribute('aria-pressed', show); view.traffic(show); });
 const retheme = () => view.theme();
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', retheme);
 const themeWatch = new MutationObserver(retheme); themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+// 밤새 켜 둔 화면은 날짜를 오늘로 넘긴다
+document.addEventListener('visibilitychange', () => { const t = ymd(new Date()); if (t === today) return; if (S.date === today) $('date').value = S.date = t; today = t; render(); });
+$('map').innerHTML = '<p class="wait" role="status">지도를 불러오는 중입니다</p>';
 layout(); render(true);
 readLink(); addEventListener('hashchange', readLink);
+if (FIREBASE && HOSTED) startAccount(FIREBASE, {
+  current: () => S.stops.length ? { name: `${+S.date.slice(5, 7)}월 ${+S.date.slice(8)}일 ${S.base}`, c: packCourse(S, NAMES) } : null,
+  open: c => openCourse('#' + c) });
 // 네이버 지도를 쓸 수 없으면 내장 지도로 계속한다
 const fallback = why => { console.warn('내장 지도로 바꿈:', why); useMap(leafletMap); };
 if (NAVER_ID && HOSTED) {
