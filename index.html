@@ -31,7 +31,7 @@ nav button[aria-selected=true]{background:none;color:var(--link);border-color:va
 main{flex:1;display:grid;grid-template-columns:390px minmax(0,1fr);min-height:0}
 #side{overflow-y:auto;border-right:1px solid var(--line);padding:14px 16px 24px}
 #mapbox{position:relative;isolation:isolate}
-#map{position:absolute;inset:0;background:var(--land)}
+#map{position:absolute!important;isolation:isolate;inset:0;background:var(--land)}
 main.list{grid-template-columns:minmax(0,1fr)}main.list #mapbox{display:none}main.list #places{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));column-gap:28px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{padding:8px 14px}
@@ -68,9 +68,9 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
 #stops .acts{margin-top:8px;align-items:center}#stops .acts button{padding:8px 12px;min-width:44px}
 #copy-text{width:100%;height:160px;margin-top:10px;background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px}
 .leaflet-container{font:inherit}
-.leaflet-bar{border:0!important;border-radius:14px!important;overflow:hidden;box-shadow:0 2px 10px #0004}
-.leaflet-bar a,.leaflet-bar a:hover{width:46px!important;height:46px!important;line-height:46px!important;background:var(--bg);color:var(--ink);border-color:var(--line);font-size:20px}
-.leaflet-bar a.fit{font-size:14px;font-weight:700}
+#ctl{position:absolute;z-index:900;top:10px;right:10px;display:grid;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px #0004}
+#ctl button{width:48px;min-height:46px;padding:0;border-radius:0;font-size:14px;border-bottom:1px solid var(--line)}#ctl button:not([aria-pressed=true]){background:var(--bg)}#ctl :is(#zoom-in,#zoom-out){font-size:22px}#ctl :focus-visible{outline-offset:-3px}
+#map.light{color-scheme:light}
 .leaflet-control-attribution{background:var(--bg)!important;color:var(--dim)!important;font-size:13px}
 .leaflet-control-attribution a{color:var(--link)}
 .pin svg{display:block;filter:drop-shadow(0 2px 2px #0006)}
@@ -115,7 +115,7 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
         <h2 id="count"></h2>
         <button id="outside" hidden></button>
         <ul id="places"></ul>
-        <p class="note" style="margin-top:16px">들락날락은 부산시 공공데이터(2026년 8월 12일 기준), 나머지는 2026년 12월 27일에 검색한 공개 안내로 정리했습니다. 이동 시간은 도로 종류별 평균 속도로 계산한 값이며 실시간 교통은 반영하지 않습니다. 출발 전에 운영 여부를 확인하세요.</p>
+        <p class="note" style="margin-top:16px">들락날락은 부산시 공공데이터(2026년 8월 12일 기준), 나머지는 2026년 12월 27일에 검색한 공개 안내로 정리했습니다. 이동 시간은 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 도로와 도로 종류별 평균 속도로 계산한 값이며 실시간 교통은 반영하지 않습니다. 출발 전에 운영 여부를 확인하세요.</p>
       </div>
     </section>
     <section id="course" hidden>
@@ -131,11 +131,12 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
       <textarea id="copy-text" readonly hidden aria-label="복사할 내용"></textarea>
     </section>
   </div>
-  <div id="mapbox"><div id="map"></div><aside id="card" hidden aria-label="장소 정보"></aside></div>
+  <div id="mapbox"><div id="map"></div><div id="ctl" role="group" aria-label="지도 조작"><button id="zoom-in" aria-label="확대">+</button><button id="zoom-out" aria-label="축소">−</button><button id="fit" title="장소가 모두 보이게 맞춤">맞춤</button><button id="traffic" aria-pressed="false" hidden>교통</button></div><aside id="card" hidden aria-label="장소 정보"></aside></div>
 </main>
 <script src="vendor/leaflet.js"></script>
 <script src="data/map.js"></script>
 <script src="logic.js"></script>
+<script src="maps.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), M = window.MAP, ALL = window.PLACES;
@@ -171,40 +172,23 @@ const ageTxt = p => { if (!p.age) return '나이 확인 필요'; const f = m => 
 const naver = p => 'https://map.naver.com/p/search/' + encodeURIComponent(p.n.replace(/ 365열린시간제| 시간제보육| 섬마을 놀이터| 새싹누리관/, ''));
 const dot = p => `<span class="dot" style="--c:${KIND[p.k][1]}" aria-hidden="true">${KIND[p.k][2]}</span>`;
 
-/* 지도 */
-const css = n => { const e = document.createElement('i'); e.style.color = `var(--${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
-const [w, s, e, n] = M.b, ext = L.latLngBounds([s, w], [n, e]);
-const map = L.map('map', { preferCanvas: true, zoomControl: false, maxBounds: ext, maxBoundsViscosity: 1, maxZoom: 16, zoomSnap: .5, attributionControl: false });
-L.control.attribution({ prefix: false }).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 기여자</a>, <a href="https://overturemaps.org">Overture Maps</a>').addTo(map);
-L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
-const zoomer = L.control.zoom({ position: 'topright', zoomInTitle: '확대', zoomOutTitle: '축소' }).addTo(map);
-const fitBtn = L.DomUtil.create('a', 'fit', zoomer.getContainer());
-Object.assign(fitBtn, { href: '#', textContent: '맞춤', role: 'button', title: '장소가 모두 보이게 맞춤' });
-L.DomEvent.on(fitBtn, 'click', ev => { L.DomEvent.stop(ev); fit(); });
-const dec = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([M.o[1] + a[i + 1] / 1e4, M.o[0] + a[i] / 1e4]); return o; };
-const ground = {
-  wood: L.polygon(M.wood.map(p => p.map(dec)), { stroke: false, fillOpacity: 1 }),
-  sea: L.polygon(M.sea.map(p => p.map(dec)), { stroke: false, fillOpacity: 1 }),
-  r3: L.polyline(M.r3.map(dec)), r2: L.polyline(M.r2.map(dec)), r1: L.polyline(M.r1.map(dec)) };
-for (const g of Object.values(ground)) { g.options.interactive = false; g.options.smoothFactor = 1.2; }
-const route = L.polyline([], { color: '#f2619b', weight: 4, dashArray: '2 8', interactive: false });
-const marks = L.layerGroup().addTo(map);
-function paint() { for (const k in ground) ground[k].setStyle({ color: css(k), fillColor: css(k) }); }
-function weights() {
-  const z = map.getZoom();
-  ground.r1.setStyle({ weight: z < 11 ? 1.4 : z < 13 ? 2.4 : 5 }); ground.r2.setStyle({ weight: z < 11 ? .8 : z < 13 ? 1.6 : 3.5 });
-  if (z >= 11.5) { ground.r3.setStyle({ weight: z < 13 ? .8 : 2.2 }); if (!map.hasLayer(ground.r3)) { ground.r3.addTo(map); ground.r2.bringToFront(); ground.r1.bringToFront(); route.bringToFront(); } } else ground.r3.remove();
-}
+/* 지도 (그리는 코드는 maps.js) */
+// 네이버 클라우드 Maps 의 Client ID. 화면에 드러나도 되는 값이며, 등록한 웹 주소에서만 동작한다. Client Secret 은 넣지 않는다
+const NAVER_ID = '';
+// claude.ai 는 네이버 지도를 막으므로 GitHub Pages 와 개발용 주소에서만 쓴다
+const HOSTED = /\.github\.io$|^localhost$/.test(location.hostname);
+let view = { size: () => ({ x: 0, y: 0 }), resize() {}, theme() {}, destroy() {} }; // 지도가 뜨기 전
 
 let shown = [], kinds = [];
-const icon = (html, size, anchor, cls) => L.divIcon({ html, iconSize: size, iconAnchor: anchor, className: cls });
 const pinSvg = (p, on) => `<svg width="${on ? 42 : 34}" height="${on ? 52 : 42}" viewBox="0 0 34 42"><path d="M17 1.5A15.500 15.500 0 0 1 32.500 17C32.500 28 17 40.500 17 40.500S1.500 28 1.500 17A15.500 15.500 0 0 1 17 1.500Z" fill="${KIND[p.k][1]}" stroke="#fff" stroke-width="${on ? 3 : 2}"/><text x="17" y="22">${KIND[p.k][2]}</text></svg>`;
 function drawMarks() {
-  marks.clearLayers();
-  const z = map.getZoom(), px = ll => map.latLngToContainerPoint(ll), view = map.getSize(), taken = [], labels = [];
+  const area = view.size();
+  if (!area.x) return;
+  view.clear();
+  const z = view.zoom(), px = view.px, taken = [], labels = [];
   const hit = b => taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
   const base = M.bases[key[S.base]], bp = px([base[1], base[2]]);
-  L.marker([base[1], base[2]], { icon: icon('', [24, 24], [12, 12], 'base'), interactive: false, keyboard: false, zIndexOffset: -500 }).addTo(marks);
+  view.mark([base[1], base[2]], { html: '', size: [24, 24], anchor: [12, 12], cls: 'base', z: -500 });
   taken.push([bp.x - 14, bp.y - 14, bp.x + 14, bp.y + 14]);
   const pins = S.plan ? S.stops.map(x => byId[x.id]) : shown.filter(p => p.ll);
   const groups = [];
@@ -214,38 +198,38 @@ function drawMarks() {
   }
   for (const g of groups) {
     if (g.ps.length > 1) {
-      const b = L.latLngBounds(g.ps.map(p => p.ll)), c = b.getCenter(), q = px(c), r = 20;
-      L.marker(c, { icon: icon(String(g.ps.length), [40, 40], [20, 20], 'clu'), title: g.ps.map(p => p.n).join(', '), alt: g.ps.length + '곳 묶음, 눌러서 확대' }).on('click', () => map.fitBounds(b.pad(.4), { maxZoom: 15 })).addTo(marks);
+      const lls = g.ps.map(p => p.ll), [a, b] = box(lls), c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], q = px(c), r = 20;
+      view.mark(c, { html: String(g.ps.length), size: [40, 40], anchor: [20, 20], cls: 'clu', title: g.ps.length + '곳: ' + g.ps.map(p => p.n).join(', '), click: () => view.fit(lls, 15) });
       taken.push([q.x - r, q.y - r, q.x + r, q.y + r]);
     } else {
       const p = g.ps[0], on = p.id === S.sel, W = on ? 42 : 34, H = on ? 52 : 42;
-      L.marker(p.ll, { icon: icon(pinSvg(p, on), [W, H], [W / 2, H], 'pin'), title: p.n, alt: p.n, zIndexOffset: on ? 900 : 0 }).on('click', () => select(p.id)).addTo(marks);
+      view.mark(p.ll, { html: pinSvg(p, on), size: [W, H], anchor: [W / 2, H], cls: 'pin', title: p.n, z: on ? 900 : 0, click: () => select(p.id) });
       taken.push([g.x - W / 2, g.y - H, g.x + W / 2, g.y]);
       labels.push([p.n.replace(/ 365열린시간제/, ''), g.x, g.y - H / 2, W / 2 + 4, p.ll, '', on]);
     }
   }
   labels.sort((a, b) => b[6] - a[6]);
   labels.unshift([S.base, bp.x, bp.y, 18, [base[1], base[2]], '', true]);
-  for (const [t, la, ln] of GU) { const c = px([la, ln]); labels.push([t, c.x, c.y, null, [la, ln], ' gu']); }
+  if (!view.named) for (const [t, la, ln] of GU) { const c = px([la, ln]); labels.push([t, c.x, c.y, null, [la, ln], ' gu']); }
   // 글자는 핀, 묶음, 다른 글자와 겹치지 않을 때만 놓는다
   for (const [t, x, y, off, ll, cls] of labels) {
-    if (x < 0 || y < 0 || x > view.x || y > view.y) continue;
+    if (x < 0 || y < 0 || x > area.x || y > area.y) continue;
     const width = [...t].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 14 : 8), 4);
     for (const dx of off == null ? [-width / 2] : [off, -off - width]) {
       const b = [x + dx, y - 10, x + dx + width, y + 10];
-      if (hit(b) || b[0] < 2 || b[2] > view.x - 2 || b[2] > view.x - 64 && b[1] < 170) continue;
+      if (hit(b) || b[0] < 2 || b[2] > area.x - 2 || b[2] > area.x - 64 && b[1] < 170) continue;
       taken.push(b);
-      L.marker(ll, { icon: icon(esc(t), [width, 20], [-dx, 10 - (y - px(ll).y)], 'lab' + cls), interactive: false, keyboard: false, zIndexOffset: -900 }).addTo(marks);
+      view.mark(ll, { html: esc(t), size: [width, 20], anchor: [-dx, 10 - (y - px(ll).y)], cls: 'lab' + cls, z: -900 });
       break;
     }
   }
   const pts = S.plan && S.stops.length ? [base.slice(1), ...S.stops.map(x => byId[x.id].ll), base.slice(1)] : [];
-  route.setLatLngs(pts); pts.length ? route.addTo(map) : route.remove();
+  view.route(pts);
 }
 function fit() {
-  if (!map.getSize().x || S.plan && !S.stops.length) return;
+  if (!view.size().x || S.plan && !S.stops.length) return;
   const ps = S.plan ? S.stops.map(x => byId[x.id]) : shown.filter(p => p.ll);
-  map.fitBounds(L.latLngBounds([M.bases[key[S.base]].slice(1), ...ps.map(p => p.ll)]), { paddingTopLeft: [40, 60], paddingBottomRight: [70, 40], maxZoom: 14, animate: false });
+  view.fit([M.bases[key[S.base]].slice(1), ...ps.map(p => p.ll)], 14);
 }
 
 /* 찾기 */
@@ -262,7 +246,7 @@ function item(p) {
   return `<li>${dot(p)}<button data-id="${p.id}"><b>${esc(p.n)}</b><small>${p.ll ? '차로 약 ' + mins(S.base, p.id) + '분' : '위치 확인 필요'} · ${p.g} · ${won(p)}<br><span class="${o.s === 'closed' ? 'warn' : o.s === 'open' ? 'ok' : ''}">${o.txt}</span> · ${ageTxt(p)}</small></button><a class="link" href="${naver(p)}" target="_blank" rel="noopener" aria-label="${esc(p.n)} 네이버 지도에서 보기">네이버</a></li>`;
 }
 function drawList() {
-  const inView = S.list || !map.getSize().x ? shown : shown.filter(p => !p.ll || map.getBounds().contains(p.ll)), out = shown.length - inView.length;
+  const inView = S.list || !view.size().x ? shown : shown.filter(p => !p.ll || view.has(p.ll)), out = shown.length - inView.length;
   const f = FILTERS.find(x => x[0] === S.filter);
   $('sum').textContent = `${f[2]}, ${S.base}에서 가까운 순`;
   $('count').textContent = S.list ? `${shown.length}곳` : `지도에 보이는 ${inView.length}곳`;
@@ -287,7 +271,7 @@ function card() {
 function select(id) {
   S.sel = id; const p = byId[id];
   if (S.list) setView(false);
-  if (p.ll && !map.getBounds().pad(-.15).contains(p.ll)) map.panTo(p.ll);
+  if (p.ll && view.size().x && !view.has(p.ll, .15)) view.pan(p.ll);
   card(); drawMarks();
 }
 
@@ -328,7 +312,7 @@ function drawCourse() {
 }
 
 // 페이지가 액자 안에서 열려 바깥 주소를 알 수 없으므로 적어 둔다
-const HOME = 'https://claude.ai/artifact/H8uh4rDFsiXp3KnSkNSbNF';
+const HOME = HOSTED ? location.origin + location.pathname : 'https://claude.ai/artifact/H8uh4rDFsiXp3KnSkNSbNF';
 const NAMES = M.bases.map(b => b[0]), MONTHS = [...$('age').options].map(o => o.value).filter(Boolean);
 async function copy(t, done) {
   $('copy-text').value = t; $('copy-text').hidden = true;
@@ -368,7 +352,7 @@ function layout() {
   document.querySelector('main').className = S.plan ? 'plan' : S.list ? 'list' : '';
   $('find').hidden = S.plan; $('course').hidden = !S.plan;
   $('v-map').setAttribute('aria-pressed', !S.list); $('v-list').setAttribute('aria-pressed', S.list);
-  map.invalidateSize({ pan: false });
+  view.resize();
 }
 function setView(list) { S.list = list; layout(); render(!list); }
 function setPlan(on) { S.plan = on; if (on) { S.sel = null; S.list = false; } say(''); layout(); render(true); $('side').scrollTop = 0; }
@@ -411,16 +395,29 @@ on('copy-link', 'click', () => copy(HOME + '#' + packCourse(S, NAMES), '링크�
 on('got-open', 'click', useGot);
 on('got-keep', 'click', () => { got = null; $('got').hidden = true; say('내 코스를 그대로 두었습니다.'); });
 
-map.setView([35.17, 129.07], 11);
-paint(); for (const k of ['wood', 'sea', 'r2', 'r1']) ground[k].addTo(map);
-const floor = () => { if (map.getSize().x) map.setMinZoom(Math.max(9.5, map.getBoundsZoom(ext, true))); };
-map.on('resize', floor); floor(); weights();
-map.on('zoomend', weights); map.on('moveend', () => { drawMarks(); drawList(); });
-map.on('click', () => { if (S.sel) { S.sel = null; card(); drawMarks(); } });
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change', paint);
-const themeWatch = new MutationObserver(paint); themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+const events = { moved: () => { drawMarks(); drawList(); }, tapped: () => { if (S.sel) { S.sel = null; card(); drawMarks(); } } };
+function useMap(make) {
+  try { view.destroy(); } catch (e) { console.warn(e); } // 인증에 실패한 네이버 지도는 정리하다 멈출 수 있다
+  const el = document.createElement('div'); el.id = 'map'; $('map').replaceWith(el);
+  $('traffic').hidden = make !== naverMap; el.classList.toggle('light', make === naverMap);
+  view = make(el, M, events);
+  render(true);
+}
+on('zoom-in', 'click', () => view.by?.(1)); on('zoom-out', 'click', () => view.by?.(-1)); on('fit', 'click', fit);
+on('traffic', 'click', ev => { const show = ev.target.getAttribute('aria-pressed') !== 'true'; ev.target.setAttribute('aria-pressed', show); view.traffic(show); });
+const retheme = () => view.theme();
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', retheme);
+const themeWatch = new MutationObserver(retheme); themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 layout(); render(true);
 readLink(); addEventListener('hashchange', readLink);
+// 네이버 지도를 쓸 수 없으면 내장 지도로 계속한다
+const fallback = why => { console.warn('내장 지도로 바꿈:', why); useMap(leafletMap); };
+if (NAVER_ID && HOSTED) {
+  // 인증 실패는 지도를 만든 뒤에도 올 수 있다
+  let failed = false;
+  window.navermap_authFailure = () => { if (!failed) { failed = true; fallback('네이버 인증 실패. Client ID 와 Web 서비스 URL 확인'); } };
+  loadNaver(NAVER_ID).then(() => { if (!failed) useMap(naverMap); }).catch(e => { if (!failed) { failed = true; fallback(e.message); } });
+} else useMap(leafletMap);
 }
 </script>
 </body>
