@@ -28,6 +28,18 @@ assert.match(r.rows[0].warn[0], /입장 마감/);
 r = L.bestOrder([{ p: P('eat-matna'), stay: 60 }, { p: P('mu-sea'), stay: 90 }], opt);
 assert.equal(r[0].p.id, 'mu-sea'); // 놀고 나서 점심
 
+// 코스 링크: 모든 장소가 그대로 오가고, 잘못된 값은 걸러진다
+const names = M.bases.map(b => b[0]), usable = id => !!P(id)?.ll, open = h => L.unpackCourse(h, names, ['6', '30'], usable);
+for (const id of M.ids) {
+  const c = { date: '2027-01-02', start: '09:30', base: '정관신도시', month: 30, stops: [{ id, stay: 90 }] }, h = L.packCourse(c, names);
+  assert.match(h, /^[a-z0-9-]+$/);
+  assert.deepEqual(open('#' + h), { ...c, lost: 0 });
+}
+assert.equal(open('#c--20270102--0930--0--x--kc-ami-60').month, null);
+for (const h of ['', '#places', '#c', '#c--20270231--0930--0--x--kc-ami-60', '#c--20270102--2530--0--x--kc-ami-60', '#c--20270102--0930--99--x--kc-ami-60', '#c--20270102--0930--0--7--kc-ami-60', '#c--20270102--0930--0--x--nope-60', '#c--20270102--0930--0--x--kc-ami-999', '#c--20270102--0930--0--x--care-eunbi-60', '#c--20270102--0930--0--x']) assert.equal(open(h), null, h);
+assert.equal(open('#c--20270102--0930--0--x--kc-ami-60--kc-ami-60--constructor-60').lost, 2);
+assert.equal(open('#c--20270102--0930--0--x' + M.ids.slice(0, 9).map(i => `--${i}-60`).join('')).stops.length, 7);
+
 // 데이터: id 중복 없음, 좌표가 부산 안, 이동 시간 표와 장소가 일치
 assert.equal(new Set(places.map(p => p.id)).size, places.length);
 assert.deepEqual(M.ids, places.filter(p => p.ll).map(p => p.id));

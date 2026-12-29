@@ -56,4 +56,21 @@ function bestOrder(stops, opt) {
   walk([], stops);
   return best;
 }
-if (typeof module !== 'undefined') module.exports = { openOn, fits, costFor, schedule, bestOrder, toMin, toHM };
+// 코스를 주소의 # 뒤에 담는다. 이 자리는 영문, 숫자, 하이픈만 안전하다.
+// 기준지는 번호로 담으므로 build_map.py 의 BASES 순서를 바꾸면 예전 링크의 기준지가 달라진다.
+const packCourse = (c, bases) => ['c', c.date.replace(/-/g, ''), c.start.replace(':', ''), bases.indexOf(c.base), c.month ?? 'x', ...c.stops.map(x => x.id + '-' + x.stay)].join('--');
+
+// 링크는 누구나 고칠 수 있으므로 모든 값을 검사한다. 쓸 수 없으면 null, 빠진 장소 수는 lost
+function unpackCourse(hash, bases, months, usable) {
+  const [tag, d = '', t = '', b = '', m, ...rest] = hash.replace(/^#/, '').split('--');
+  const date = d.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3'), time = new Date(date + 'T00:00Z');
+  if (tag !== 'c' || !/^\d{4}-\d\d-\d\d$/.test(date) || isNaN(time) || time.toISOString().slice(0, 10) !== date) return null;
+  if (!/^([01]\d|2[0-3])[0-5]\d$/.test(t) || !/^\d+$/.test(b) || !bases[b] || m !== 'x' && !months.includes(m)) return null;
+  const stops = [];
+  for (const r of rest) {
+    const [, id, stay] = r.match(/^(.+)-(30|60|90|120|150|180)$/) || [];
+    if (id && usable(id) && stops.length < 7 && !stops.some(x => x.id === id)) stops.push({ id, stay: +stay });
+  }
+  return stops.length ? { date, start: t.slice(0, 2) + ':' + t.slice(2), base: bases[b], month: m === 'x' ? null : +m, stops, lost: rest.length - stops.length } : null;
+}
+if (typeof module !== 'undefined') module.exports = { openOn, fits, costFor, schedule, bestOrder, packCourse, unpackCourse, toMin, toHM };
