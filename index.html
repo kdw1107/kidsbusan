@@ -63,7 +63,7 @@ dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 10px;margin:10p
 #course .f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#course .f label{font-size:14px;color:var(--dim)}#course .f :is(input,select){width:100%;display:block}
 #got{background:var(--tint);border-radius:14px;padding:12px 14px;margin:10px 0}#got p{margin:0 0 10px}
 #stops li{padding:12px 0;border-bottom:1px solid var(--line)}
-#stops .go2{color:var(--dim);font-size:14px;margin:0 0 4px}
+#stops .go2{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--dim);font-size:14px;margin:0 0 4px}
 #stops .h{display:flex;gap:10px;align-items:baseline}#stops time{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
 #stops .acts{margin-top:8px;align-items:center}#stops .acts button{padding:8px 12px;min-width:44px}
 #copy-text{width:100%;height:160px;margin-top:10px;background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px}
@@ -298,6 +298,9 @@ function auto() {
 }
 function order() { S.stops = bestOrder(real(), opt()).map(x => ({ id: x.p.id, stay: x.stay })); }
 let text = '';
+// 네이버 지도의 웹 길찾기 주소. 공식 문서가 없는 형식이라 네이버가 바꾸면 고쳐야 한다. 좌표는 [위도, 경도]
+const spot = ([name, lat, lng]) => `${lng},${lat},${encodeURIComponent(name.replace(/[,/]/g, ' '))},,`;
+const way = (a, b) => `<a class="link" href="https://map.naver.com/p/directions/${spot(a)}/${spot(b)}/-/car" target="_blank" rel="noopener" aria-label="${esc(a[0])}에서 ${esc(b[0])}까지 네이버 길찾기">길찾기</a>`;
 function drawCourse() {
   $('open-course').textContent = '코스 짜기' + (S.stops.length ? ' ' + S.stops.length : '');
   if (!S.plan) return;
@@ -305,8 +308,9 @@ function drawCourse() {
   $('c-head').textContent = `${d} ${S.base} 출발. 기준지, 방문일, 나이는 위에서 바꿀 수 있습니다.`;
   $('add').innerHTML = '<option value="">선택</option>' + TABS.map(([t, l]) => `<optgroup label="${l}">${ALL.filter(p => p.t[0] === t && p.ll && !S.stops.some(x => x.id === p.id)).map(p => `<option value="${p.id}">${esc(p.n)}</option>`).join('')}</optgroup>`).join('');
   const r = schedule(real(), opt());
-  $('stops').innerHTML = r.rows.map((x, i) => `<li><p class="go2">차로 약 ${x.go}분</p><div class="h"><time>${toHM(x.at)}~${toHM(x.end)}</time><b>${esc(x.p.n)}</b></div>${x.warn.map(t => `<div class="warn tag">${esc(t)}</div>`).join('')}<div class="acts"><label class="tag">머무는 시간 <select data-stay="${i}" id="stay-${i}">${[30, 60, 90, 120, 150, 180].map(m => `<option value="${m}"${m === x.stay ? ' selected' : ''}>${m}분</option>`).join('')}</select></label><button data-up="${i}" aria-label="위로"${i ? '' : ' disabled'}>↑</button><button data-down="${i}" aria-label="아래로"${i < r.rows.length - 1 ? '' : ' disabled'}>↓</button><button data-del="${i}">빼기</button></div></li>`).join('');
-  $('c-sum').innerHTML = r.rows.length ? `<b>${toHM(r.home)} ${esc(S.base)} 도착</b><br><span class="tag">마지막 이동 약 ${r.back}분, 운전 합계 약 ${r.drive}분</span>` : '장소 카드에서 코스에 담거나, 자동으로 채우기를 눌러 시작하세요.';
+  const home = M.bases[key[S.base]], at = [home, ...r.rows.map(x => [x.p.n, ...x.p.ll]), home];
+  $('stops').innerHTML = r.rows.map((x, i) => `<li><p class="go2">차로 약 ${x.go}분 ${way(at[i], at[i + 1])}</p><div class="h"><time>${toHM(x.at)}~${toHM(x.end)}</time><b>${esc(x.p.n)}</b></div>${x.warn.map(t => `<div class="warn tag">${esc(t)}</div>`).join('')}<div class="acts"><label class="tag">머무는 시간 <select data-stay="${i}" id="stay-${i}">${[30, 60, 90, 120, 150, 180].map(m => `<option value="${m}"${m === x.stay ? ' selected' : ''}>${m}분</option>`).join('')}</select></label><button data-up="${i}" aria-label="위로"${i ? '' : ' disabled'}>↑</button><button data-down="${i}" aria-label="아래로"${i < r.rows.length - 1 ? '' : ' disabled'}>↓</button><button data-del="${i}">빼기</button></div></li>`).join('');
+  $('c-sum').innerHTML = r.rows.length ? `<b>${toHM(r.home)} ${esc(S.base)} 도착</b><br><span class="tag">마지막 이동 약 ${r.back}분, 운전 합계 약 ${r.drive}분</span><br>${way(at.at(-2), home)}` : '장소 카드에서 코스에 담거나, 자동으로 채우기를 눌러 시작하세요.';
   $('share').hidden = !r.rows.length; if (!r.rows.length) $('copy-text').hidden = true;
   text = [`${d} 키즈부산 코스`, `${S.start} ${S.base} 출발`, ...r.rows.map(x => `${toHM(x.at)}~${toHM(x.end)} ${x.p.n} (${x.p.ad})${x.warn.length ? ' ※ ' + x.warn.join(', ') : ''}`), `${toHM(r.home)} ${S.base} 도착`].join('\n');
 }
