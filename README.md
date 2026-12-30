@@ -15,6 +15,10 @@
 
 네이버 지도는 `github.io` 주소와 `localhost`에서만 켜집니다. 자체 도메인을 쓰면 `HOSTED`도 고쳐야 합니다.
 
+## 휴대폰 앱
+
+`manifest.webmanifest`와 `sw.js`로 홈 화면에 설치할 수 있고 인터넷 없이도 열립니다. 화면에 꼭 필요한 파일을 새로 만들면 `sw.js`의 `FILES`에도 넣으세요.
+
 ## 로그인 (Firebase)
 
 `account.js`가 로그인, 저장한 코스, 비밀번호 초기화 승인을 맡습니다. `index.html`의 `FIREBASE`가 비어 있으면 로그인 버튼이 나오지 않습니다.
